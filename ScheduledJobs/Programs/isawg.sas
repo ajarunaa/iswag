@@ -67,123 +67,42 @@ proc sql NOPRINT;
 	;
 quit;
 
-/* Count overall number of marks received */
-proc sql NOPRINT;
-	SELECT count(UnscaledMarks) INTO :countmarks 
-		FROM db_ca.CandidateComponentResults 
-			WHERE SessionPartitionKey=&spk 
-				AND UnscaledMarks ne .
-				AND SessionAssessmentComponentID IN (&SACList)
-	;
-quit;
-
-PROC SQL NOPRINT;
-	CREATE TABLE Absent AS
-		SELECT UCINumber,
-		    	AbsentInd
-		FROM db_ca.CandidateComponentResults
-			WHERE AbsentInd='Y' 
-				AND SessionPartitionKey=&spk 
-				AND SessionAssessmentComponentID=1387173;
-run;
-
-*perc = &countmarks/&entries;
-
-/*Starting rules in order for this code to be automatically run in any session. 
-We talked about having at least half of the total marks expected from a session being available 
-in the ISP warehouse before it starts. 
-This would need to include marks from coursework and controlled assessments as well as 
-things that get marked by us. */
-
-/* Need to know number of entries, so that can start running when a certain number of results are in */
-
-/* Entries – basically the total number of records in CandidateAssessmentEntries for the 
-relevant SessionPartitionKey and SessionID, where IsDeletedFromSource <> 1 */
-
-/* but does this need to be by component? */
-
-/* proc print data=db_ca.CandidateAssessmentEntries (firstobs=100 obs=120);
-run;*/
-
-
-proc sql noprint;
- 	CREATE TABLE CountEntries AS
-	SELECT	DISTINCT BusinessStreamID,
-           			 SessionPartitionKey,
-					 SessionID,
-				     AssessmentCode,
-    		         count(UCINumber) AS CountEntries 
-    FROM db_ca.CandidateAssessmentEntries
-    WHERE SessionPartitionKey=&spk 
-      AND SessionID=&sessid 
-      AND IsDeletedFromSource ne 1
-	GROUP BY AssessmentCode
-    ORDER BY CountEntries
-	;
-quit;
-
-/* count all entries */
-/*proc sql noprint;
-    SELECT count(Ucinumber) INTO :entries 
-    FROM db_ca.CandidateAssessmentEntries
-    WHERE SessionPartitionKey=&spk 
-      AND SessionID=&sessid 
-      AND IsDeletedFromSource ne 1;
-quit;
-
-&entries;*/
-
-
-/* Now need to get count of how many results are in by assessment code*/
-/* but have by sessionassessmentcomponentid !!  */
-/* Get the Session Assessment Component ID for the AssessmentCode to enable merging of entries 
-and results*/
-
-/*Get the corresponding AssessmentCode for the SessionAssessmentComponentID */
+/* Calculate the percentages of grades received by assessmentcomponentid*/
+/* Need to set a condition for where the isawgs are only calculated when 
+   a certain percentage of grades are in */
 PROC SQL;
-	CREATE TABLE getsacid AS 
-		SELECT DISTINCT t1.AssessmentComponentID, 
+	CREATE TABLE calcpcgradesin AS 
+		SELECT t1.UciNumber, 
+			t1.SessionID, 
+			t1.SessionPartitionKey, 
 			t1.AssessmentCode, 
-			t1.ComponentID, 
-			t2.SessionAssessmentComponentID
-		FROM db_qp.AssessmentComponents t1
-			INNER JOIN WORK.SACS t2 ON (t1.AssessmentComponentID = t2.AssessmentComponentID)
-				ORDER BY t2.SessionAssessmentComponentID;
-QUIT;
-
-/*Now merge AssessmentCode onto SessionAssessmentComponentID where we have the number of marks,
- so can merge onto the entries table*/
-/* was counting by assessment code, but this was too many cf entries*/
-PROC SQL;
-	CREATE TABLE countmarks AS 
-		SELECT DISTINCT 
-			t1.SessionAssessmentComponentID, 
-			t1.npupincomp, 
+			t1.AssessmentVersionNumber, 
+			t1.BusinessStreamID, 
+			t1.OptionCode, 
 			t2.AssessmentComponentID, 
-			t2.AssessmentCode
-		FROM WORK.COMPS0 t1
-			INNER JOIN WORK.GETSACID t2 ON 
-				(t1.SessionAssessmentComponentID = t2.SessionAssessmentComponentID);
+			t2.ComponentID, 
+			t3.SessionAssessmentComponentID, 
+			t3.unscaledmarks,
+			t3.AbsentInd,
+			count (t1.ucinumber) AS entries,
+			count (t3.unscaledmarks) AS grades, 
+			count (t3.absentind) AS absent, 
+			(count (t1.ucinumber) - count (t3.absentind)) as entries_absent, 		
+			((calculated grades)/(calculated entries_absent))*100 as pc_grades
+FROM db_ca.CandidateAssessmentEntries t1 
+LEFT JOIN db_qp.AssessmentComponents t2 ON (t1.AssessmentCode = t2.AssessmentCode) 
+LEFT JOIN db_ca.CandidateComponentResults t3 ON (t1.UciNumber = t3.UciNumber) 
+INNER JOIN db_s.SessionAssessmentComponents t5 ON (t2.AssessmentComponentID = t5.AssessmentComponentID) 
+AND (t3.SessionAssessmentComponentID = t5.SessionAssessmentComponentID) 
+AND t1.IsDeletedFromSource ne 1 
+WHERE t1.sessionid=&sessid 
+GROUP BY t2.assessmentcomponentid;
 QUIT;
 
-
-/* Now work out % marks in by those entered */
-/* Use the max number of marks  in a session assessment component id as the number of marks in?
-/*cant sum all as this was giving too many results */
-/* Works for some, but there are lots where the percentage is very low */
-/* So, how to fix??? */
-
-PROC SQL;
-	CREATE TABLE perc AS 
-		SELECT DISTINCT t1.AssessmentCode, 
-			max(t2.npupincomp) AS Grades, 
-			t1.CountEntries,
-			calculated Grades/t1.CountEntries AS Perc
-		FROM WORK.COUNTENTRIES t1
-			INNER JOIN WORK.countmarks t2 ON (t1.AssessmentCode = t2.AssessmentCode)
-				GROUP BY t1.AssessmentCode
-					ORDER BY Perc;
-QUIT;
+/* nk checks */
+/* proc freq data=calcpcgradesin order= freq;
+tables pc_grades / out=freqcount;
+run;*/
 
 
 
