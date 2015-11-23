@@ -9,8 +9,9 @@ quit;
 
 * Define libnames;
 * Assign a temporary libname for development work;
+* Store data to my SAS folder for now;
 
-/*libname temp "E:\SASDATA_DEV\ARD\UserFolders\klirni";*/
+libname nk "\\spsasap002\SASDATA_prd\ARD\UserFolders\klirni";
 
 libname db_ca meta library = "ISPWarehouse_CandidateAssessment";
 libname db_s  meta library = "ISPWarehouse_Session";
@@ -20,7 +21,11 @@ libname db_rs meta library = "ISPWarehouse_Research";
 
 * Define session partitionkey and sessionid for which code should be run;
 %let spk=1502;
-%let sessid=5804;
+%let sessid=5810;
+
+* Set date to identify datasets;
+%let date=%sysfunc(date(), date9.);
+%put &date;
 
 * Get session assessment component ids of interest;
 /*Added line to get Assessment Component ID to merge later*/
@@ -130,7 +135,7 @@ run;
 	and where to save the file including external isawgs;
 
 /****to track length of time taken to converge*/
-%let start = %sysfunc(putn(%sysfunc(datetime()),datetime21.2));
+%let s = %sysfunc(datetime());
 
 %macro iterate (dset, isawgfile, coeffile, eisawgf);
 	**STANDARDISE UNSCALED MARKS SO ALTERNATING REGRESSION WILL NOT GIVE MORE WEIGHT TO 
@@ -332,7 +337,7 @@ run;
 		class UCINumber;
 		var isawg;
 		output 
-			out=&isawgfile(drop=_type_ _freq_) 
+			out=nk.&isawgfile&date(drop=_type_ _freq_) 
 			mean=isawg 
 			n=ncomp;
 	run;
@@ -354,7 +359,7 @@ run;
 	**coefficients may not be exactly 0 and 1 as the isawg is the last thing that was updated rather than alpha and beta;
 	**should be (very) close however;
 	***display the beta and m coefficients;
-	proc sort data=&eisawgf(keep=SessionAssessmentComponentID alpha beta) out=&coeffile nodupkey;
+	proc sort data=&eisawgf(keep=SessionAssessmentComponentID alpha beta) out=nk.&coeffile&date nodupkey;
 		by SessionAssessmentComponentID;
 	run;
 
@@ -367,7 +372,7 @@ run;
 		keep UCINumber SessionAssessmentComponentID UnscaledMarks alpha beta isawg ncomps eisawg;
 	run;
 
-	proc sort data=&eisawgf;
+	proc sort data=&eisawgf out=nk.&eisawgf&date;
 		by UCINumber SessionAssessmentComponentID;
 	run;
 
@@ -378,17 +383,31 @@ run;
 
 * %macro iterate (dset, isawgfile, coeffile, eisawgf);
 
-/**** create data set with store of isags for each pupil ****/
+* Note how long took to converge;
+%let f = %sysfunc(datetime());
+
+
+*Put convergence time into a dataset;
+data nk.conv_time&date;
+	seconds=intck('second', &s, &f);
+	start=put(&s, datetime21.2);
+	finish=put(&f, datetime21.2);
+run;
+
+
+
+/**** create data set with store of isawgs for each pupil ****/
 
 /*- probably want column here  which gives the date of the run where the
  isawg for each pupil is stored*/
-/*Pupisawgs is a store of isags by UCINumber, also gives the number of components
+/*Pupisawgs is a store of isawgs by UCINumber, also gives the number of components
 based on */
 
-data results;
- set pupisawgs;
-output;
-run;
+/*data ;*/
+/* set pupisawgs;*/
+/* date= sys.date();*/
+/* output temp.pupisawgs.date();*/
+/*run;*/
 
 /* Create table which stores the estimates of alpha and beta from the previous run - then 
   feed these into the code for the next run */
