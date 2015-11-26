@@ -94,20 +94,20 @@ PROC SQL;
 			count (t3.absentind) AS absent, 
 			(count (t1.ucinumber) - count (t3.absentind)) as entries_absent, 		
 			((calculated grades)/(calculated entries_absent))*100 as pc_grades
-FROM db_ca.CandidateAssessmentEntries t1 
-LEFT JOIN db_qp.AssessmentComponents t2 ON (t1.AssessmentCode = t2.AssessmentCode) 
-LEFT JOIN db_ca.CandidateComponentResults t3 ON (t1.UciNumber = t3.UciNumber) 
-INNER JOIN db_s.SessionAssessmentComponents t5 ON (t2.AssessmentComponentID = t5.AssessmentComponentID) 
-AND (t3.SessionAssessmentComponentID = t5.SessionAssessmentComponentID) 
-AND t1.IsDeletedFromSource ne 1 
-WHERE t1.sessionid=&sessid 
-GROUP BY t2.assessmentcomponentid;
+		FROM db_ca.CandidateAssessmentEntries t1 
+			LEFT JOIN db_qp.AssessmentComponents t2 ON (t1.AssessmentCode = t2.AssessmentCode) 
+			LEFT JOIN db_ca.CandidateComponentResults t3 ON (t1.UciNumber = t3.UciNumber) 
+				INNER JOIN db_s.SessionAssessmentComponents t5 ON (t2.AssessmentComponentID = t5.AssessmentComponentID) 
+					AND (t3.SessionAssessmentComponentID = t5.SessionAssessmentComponentID) 
+					AND t1.IsDeletedFromSource ne 1 
+				WHERE t1.sessionid=&sessid 
+					GROUP BY t2.assessmentcomponentid;
 QUIT;
 
 /* nk checks */
-/* proc freq data=calcpcgradesin order= freq;
-tables pc_grades / out=freqcount;
-run;*/
+ proc freq data=calcpcgradesin order= freq;
+tables pc_grades / out=nk.freqs&date;
+run;
 
 
 
@@ -337,7 +337,7 @@ run;
 		class UCINumber;
 		var isawg;
 		output 
-			out=nk.&isawgfile&date(drop=_type_ _freq_) 
+			out=&isawgfile(drop=_type_ _freq_) 
 			mean=isawg 
 			n=ncomp;
 	run;
@@ -359,7 +359,7 @@ run;
 	**coefficients may not be exactly 0 and 1 as the isawg is the last thing that was updated rather than alpha and beta;
 	**should be (very) close however;
 	***display the beta and m coefficients;
-	proc sort data=&eisawgf(keep=SessionAssessmentComponentID alpha beta) out=nk.&coeffile&date nodupkey;
+	proc sort data=&eisawgf(keep=SessionAssessmentComponentID alpha beta) out=&coeffile nodupkey;
 		by SessionAssessmentComponentID;
 	run;
 
@@ -372,7 +372,7 @@ run;
 		keep UCINumber SessionAssessmentComponentID UnscaledMarks alpha beta isawg ncomps eisawg;
 	run;
 
-	proc sort data=&eisawgf out=nk.&eisawgf&date;
+	proc sort data=&eisawgf out=&eisawgf;
 		by UCINumber SessionAssessmentComponentID;
 	run;
 
@@ -394,7 +394,19 @@ data nk.conv_time&date;
 	finish=put(&f, datetime21.2);
 run;
 
+*Write datasets to klirni user folder;
 
+data nk.CompsWithIsawg&date;
+	set CompsWithIsawg;
+run;
+
+data nk.saccoefs&date;
+	set saccoefs;
+run;
+
+data nk.pupisawgs&date;
+	set pupisawgs;
+run;
 
 /**** create data set with store of isawgs for each pupil ****/
 
@@ -465,4 +477,87 @@ run;
 %mend;
 %append_status;
 
+*/
+
+/* START HERE - Trying to get the right cands into entries */
+
+PROC SQL noprint;
+   SELECT DISTINCT assessmentcode 
+      INTO :asscode separated by '","'
+      FROM db_ca.CandidateAssessmentEntries
+      WHERE SessionID = 5810;
+QUIT;
+
+PROC SQL;
+   CREATE TABLE WORK.entries AS 
+   SELECT t1.UciNumber, 
+          t1.SessionID, 
+          t1.SessionPartitionKey, 
+          t1.AssessmentCode, 
+          t1.AssessmentVersionNumber, 
+          t1.BusinessStreamID, 
+          t1.OptionCode, 
+          t1.CentreNumber, 
+          t1.CandidateNumber, 
+          t1.PreviousCandidateNumber, 
+          t1.PreviousCentreNumber, 
+          t1.PrivateCandidateIndicator, 
+          t1.ETLLoadIDCreated, 
+          t1.ETLLoadIDLastUpdated, 
+          t1.ETLLoadTimeCreated, 
+          t1.ETLLoadTimeLastUpdated, 
+          t1.ModDatetime, 
+          t1.IsDeletedFromSource, 
+          t1.CampaignID, 
+          t1.CentrePartCode, 
+          t1.SchoolID
+      FROM db_ca.CandidateAssessmentEntries t1
+      WHERE t1.SessionID = 5810;
+QUIT;
+
+/* the above gives, per cand assesscode, assessversno, option code*/
+
+/* Now need to get which components relate to these entries:
+Option components table gives assesscode, assessversno, option code and components*/
+/*%put(&asscode);*/
+
+proc sql;
+	create table key as
+		select assessmentcode,
+			assessmentversionnumber,
+			optioncode,
+			componentid
+		from db_qp.optioncomponents
+			where assessmentcode in ("&asscode.");
+run;
+
+/*
+%let SACList=.;
+
+proc sql NOPRINT;
+	SELECT DISTINCT SessionAssessmentComponentID 
+		INTO :SACList separated by " "
+			FROM sacs
+	;
+quit;
+
+%put (&SACList);
+
+
+**Just get SessionAssessmentComponentID, UCINumber and UnscaledMarks for relevant components;
+
+proc sql NOPRINT;
+	CREATE TABLE comps0 AS  
+		SELECT SessionAssessmentComponentID, 
+			UCINumber, 
+			UnscaledMarks,
+			count(UnscaledMarks) AS npupincomp 
+		FROM db_ca.CandidateComponentResults 
+			WHERE SessionPartitionKey=&spk AND UnscaledMarks ne .
+				AND SessionAssessmentComponentID 
+				IN (&SACList)
+			GROUP BY SessionAssessmentComponentID
+				ORDER BY SessionAssessmentComponentID
+	;
+quit;
 */
