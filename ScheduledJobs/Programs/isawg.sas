@@ -481,9 +481,9 @@ run;
 
 /* START HERE - Trying to get the right cands into entries */
 
-PROC SQL noprint;
-   SELECT DISTINCT assessmentcode 
-      INTO :asscode separated by '","'
+PROC SQL NOPRINT;
+   SELECT DISTINCT AssessmentCode 
+      INTO :aCode separated by '","'
       FROM db_ca.CandidateAssessmentEntries
       WHERE SessionID = 5810;
 QUIT;
@@ -512,7 +512,8 @@ PROC SQL;
           t1.CentrePartCode, 
           t1.SchoolID
       FROM db_ca.CandidateAssessmentEntries t1
-      WHERE t1.SessionID = 5810;
+      WHERE t1.SessionID = 5810
+	  ORDER BY AssessmentCode, AssessmentVersionNumber, OptionCode;
 QUIT;
 
 /* the above gives, per cand assesscode, assessversno, option code*/
@@ -521,28 +522,31 @@ QUIT;
 Option components table gives assesscode, assessversno, option code and components*/
 /*%put(&asscode);*/
 
-proc sql;
-	create table key as
-		select assessmentcode,
-			assessmentversionnumber,
-			optioncode,
-			componentid
-		from db_qp.optioncomponents
-			where assessmentcode in ("&asscode.");
+PROC SQL;
+	CREATE TABLE key AS
+		SELECT AssessmentCode,
+			AssessmentVersionNumber,
+			OptionCode,
+			ComponentID
+		FROM db_qp.OptionComponents
+			WHERE AssessmentCode IN ("&aCode.")
+		ORDER BY AssessmentCode, AssessmentVersionNumber, OptionCode, ComponentID;
+QUIT;
+
+/* Now need to merge on the key of option code to components to table entries */
+/* to give complete list of entries which can then be compared against the dataset */
+/* which has grades in - hopefully will give a better indication of the % of
+/* grades received */
+
+data compEntries;
+merge entries  key ;
+by AssessmentCode AssessmentVersionNumber OptionCode;
+
 run;
 
-/*
-%let SACList=.;
-
-proc sql NOPRINT;
-	SELECT DISTINCT SessionAssessmentComponentID 
-		INTO :SACList separated by " "
-			FROM sacs
-	;
-quit;
-
-%put (&SACList);
-
+proc sort data=compEntries;
+by UCINumber  AssessmentCode AssessmentVersionNumber OptionCode ComponentID;
+run;
 
 **Just get SessionAssessmentComponentID, UCINumber and UnscaledMarks for relevant components;
 
