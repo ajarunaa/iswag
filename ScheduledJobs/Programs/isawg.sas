@@ -1,6 +1,12 @@
 /**********************************************************************
 /* Code to generate TCB's Instant Summary of Achievement without Grades
-/* In progress....														
+/* In progress....   
+
+Need to make schedulable
+Run on UAT (incl create table on UAT)
+Once this is ok then promote to PRD
+Backfill with data from previous sessions
+ 
 ***********************************************************************/
 
 /*remove this line later....*/
@@ -31,13 +37,13 @@ libname db_rs meta library = "ISPWarehouse_Research";
 /*Added line to get Assessment Component ID to merge later*/
 
 proc sql NOPRINT;
-	CREATE TABLE sacs AS
-		SELECT	SessionAssessmentComponentID,
-			AssessmentComponentID
-		FROM db_s.SessionAssessmentComponents 
-			WHERE SessionPartitionKey=&spk
-				AND sessionid=&sessid
-			ORDER BY SessionAssessmentComponentID;
+    CREATE TABLE sacs AS
+        SELECT    SessionAssessmentComponentID,
+            AssessmentComponentID
+        FROM db_s.SessionAssessmentComponents 
+            WHERE SessionPartitionKey=&spk
+                AND sessionid=&sessid
+            ORDER BY SessionAssessmentComponentID;
 quit;
 
 
@@ -46,10 +52,10 @@ quit;
 %let SACList=.;
 
 proc sql NOPRINT;
-	SELECT DISTINCT SessionAssessmentComponentID 
-		INTO :SACList separated by " "
-			FROM sacs
-	;
+    SELECT DISTINCT SessionAssessmentComponentID 
+        INTO :SACList separated by " "
+            FROM sacs
+    ;
 quit;
 
 %put (&SACList);
@@ -58,50 +64,50 @@ quit;
 **Just get SessionAssessmentComponentID, UCINumber and UnscaledMarks for relevant components;
 
 proc sql NOPRINT;
-	CREATE TABLE comps0 AS  
-		SELECT SessionAssessmentComponentID, 
-			UCINumber, 
-			UnscaledMarks,
-			count(UnscaledMarks) AS npupincomp 
-		FROM db_ca.CandidateComponentResults 
-			WHERE SessionPartitionKey=&spk AND UnscaledMarks ne .
-				AND SessionAssessmentComponentID 
-				IN (&SACList)
-			GROUP BY SessionAssessmentComponentID
-				ORDER BY SessionAssessmentComponentID
-	;
+    CREATE TABLE comps0 AS  
+        SELECT SessionAssessmentComponentID, 
+            UCINumber, 
+            UnscaledMarks,
+            count(UnscaledMarks) AS npupincomp 
+        FROM db_ca.CandidateComponentResults 
+            WHERE SessionPartitionKey=&spk AND UnscaledMarks ne .
+                AND SessionAssessmentComponentID 
+                IN (&SACList)
+            GROUP BY SessionAssessmentComponentID
+                ORDER BY SessionAssessmentComponentID
+    ;
 quit;
 
 /* Calculate the percentages of grades received by assessmentcomponentid*/
 /* Need to set a condition for where the isawgs are only calculated when 
    a certain percentage of grades are in */
 PROC SQL;
-	CREATE TABLE calcpcgradesin AS 
-		SELECT t1.UciNumber, 
-			t1.SessionID, 
-			t1.SessionPartitionKey, 
-			t1.AssessmentCode, 
-			t1.AssessmentVersionNumber, 
-			t1.BusinessStreamID, 
-			t1.OptionCode, 
-			t2.AssessmentComponentID, 
-			t2.ComponentID, 
-			t3.SessionAssessmentComponentID, 
-			t3.unscaledmarks,
-			t3.AbsentInd,
-			count (t1.ucinumber) AS entries,
-			count (t3.unscaledmarks) AS grades, 
-			count (t3.absentind) AS absent, 
-			(count (t1.ucinumber) - count (t3.absentind)) as entries_absent, 		
-			((calculated grades)/(calculated entries_absent))*100 as pc_grades
-		FROM db_ca.CandidateAssessmentEntries t1 
-			LEFT JOIN db_qp.AssessmentComponents t2 ON (t1.AssessmentCode = t2.AssessmentCode) 
-			LEFT JOIN db_ca.CandidateComponentResults t3 ON (t1.UciNumber = t3.UciNumber) 
-				INNER JOIN db_s.SessionAssessmentComponents t5 ON (t2.AssessmentComponentID = t5.AssessmentComponentID) 
-					AND (t3.SessionAssessmentComponentID = t5.SessionAssessmentComponentID) 
-					AND t1.IsDeletedFromSource ne 1 
-				WHERE t1.sessionid=&sessid 
-					GROUP BY t2.assessmentcomponentid;
+    CREATE TABLE calcpcgradesin AS 
+        SELECT t1.UciNumber, 
+            t1.SessionID, 
+            t1.SessionPartitionKey, 
+            t1.AssessmentCode, 
+            t1.AssessmentVersionNumber, 
+            t1.BusinessStreamID, 
+            t1.OptionCode, 
+            t2.AssessmentComponentID, 
+            t2.ComponentID, 
+            t3.SessionAssessmentComponentID, 
+            t3.unscaledmarks,
+            t3.AbsentInd,
+            count (t1.ucinumber) AS entries,
+            count (t3.unscaledmarks) AS grades, 
+            count (t3.absentind) AS absent, 
+            (count (t1.ucinumber) - count (t3.absentind)) as entries_absent,         
+            ((calculated grades)/(calculated entries_absent))*100 as pc_grades
+        FROM db_ca.CandidateAssessmentEntries t1 
+            LEFT JOIN db_qp.AssessmentComponents t2 ON (t1.AssessmentCode = t2.AssessmentCode) 
+            LEFT JOIN db_ca.CandidateComponentResults t3 ON (t1.UciNumber = t3.UciNumber) 
+                INNER JOIN db_s.SessionAssessmentComponents t5 ON (t2.AssessmentComponentID = t5.AssessmentComponentID) 
+                    AND (t3.SessionAssessmentComponentID = t5.SessionAssessmentComponentID) 
+                    AND t1.IsDeletedFromSource ne 1 
+                WHERE t1.sessionid=&sessid 
+                    GROUP BY t2.assessmentcomponentid;
 QUIT;
 
 /* nk checks */
@@ -113,299 +119,335 @@ run;
 
 ***Only keep components done by at least 10 pupils;
 data comps0;
-	set comps0;
-	where npupincomp>=10;
+    set comps0;
+    where npupincomp>=10;
 run;
 
 **Make a file of initial parameter estimates;
 **(alternatively could use existing ones if these were stored);
 data startpars;
-	set sacs;
-	alpha=0;
-	beta=1;
-	keep SessionAssessmentComponentID alpha beta;
+    set sacs;
+    alpha=0;
+    beta=1;
+    keep SessionAssessmentComponentID alpha beta;
 run;
 
 **Macro to initialise and iterate through alternating regressions for a given data set of component scores;
 **This datsset must contain UnscaledMarks, SessionAssessmentComponentID (qualid), UCINumber (pupilid);
 **inputs to macro are 
-	the initial data set to work on, 
-	where to save the file of pupil ISAWGs,
-	where to save the file of parameter estimates
-	and where to save the file including external isawgs;
+    the initial data set to work on, 
+    where to save the file of pupil ISAWGs,
+    where to save the file of parameter estimates
+    and where to save the file including external isawgs;
 
 /****to track length of time taken to converge*/
 %let s = %sysfunc(datetime());
 
 %macro iterate (dset, isawgfile, coeffile, eisawgf);
-	**STANDARDISE UNSCALED MARKS SO ALTERNATING REGRESSION WILL NOT GIVE MORE WEIGHT TO 
-	COMPONENTS WITH BIGGER SDS;
-	proc sql noprint;
-		create table comps as
-			select 	*,
-				mean(UnscaledMarks) as rawmean, 
-				std(UnscaledMarks) as rawsd, 
-				count(UnscaledMarks) as nsac
-			from  &dset 
-				group by SessionAssessmentComponentID 
-					order by SessionAssessmentComponentID;
-	quit;
+    **STANDARDISE UNSCALED MARKS SO ALTERNATING REGRESSION WILL NOT GIVE MORE WEIGHT TO 
+    COMPONENTS WITH BIGGER SDS;
+    proc sql noprint;
+        create table comps as
+            select     *,
+                mean(UnscaledMarks) as rawmean, 
+                std(UnscaledMarks) as rawsd, 
+                count(UnscaledMarks) as nsac
+            from  &dset 
+                group by SessionAssessmentComponentID 
+                    order by SessionAssessmentComponentID;
+    quit;
 
-	*Standardise the marks;
-	data comps;
-		set comps;
-		UnscaledMarks=(UnscaledMarks-rawmean)/rawsd;
-	run;
+    *Standardise the marks;
+    data comps;
+        set comps;
+        UnscaledMarks=(UnscaledMarks-rawmean)/rawsd;
+    run;
 
-	*Merge in starting parameters;
-	data comps;
-		merge comps (in=a) startpars (in=b);
-		by SessionAssessmentComponentID;
+    *Merge in starting parameters;
+    data comps;
+        merge comps (in=a) startpars (in=b);
+        by SessionAssessmentComponentID;
 
-		if a and b;
-	run;
+        if a and b;
+    run;
 
-	**Set up convergence criteria data set;
-	data converge;
-		iters=0;
-		R2chg=1;
-		stop=0+(R2chg<0.00001);
+    **Set up convergence criteria data set;
+    data converge;
+        iters=0;
+        R2chg=1;
+        stop=0+(R2chg<0.00001);
 
-		if iters>=200 then
-			stop=1;
-	run;
+        if iters>=200 then
+            stop=1;
+    run;
 
-	proc sql noprint;
-		select stop into :stop from converge;
-	quit;
+    proc sql noprint;
+        select stop into :stop from converge;
+    quit;
 
-	%DO %WHILE (&stop<1);
+    %DO %WHILE (&stop<1);
 
-		***REGRESSION 1 FOR EACH PUPIL AND SET ABILITIES TO EQUAL REGRESSION COEFFICIENTS;
-		**Regression in SQL;
-		proc sql noprint;
-			create table comps1 as 
-				select a.*, ((bybar-babar)/bbbar) as isawg
-					from (select UCINumber, 
-						SessionAssessmentComponentID, 
-						UnscaledMarks, mean(UnscaledMarks*beta) as bybar, 
-						mean(beta*alpha) as babar, 
-						mean (beta*beta) as bbbar 
-					from comps group by UCINumber) a
+        ***REGRESSION 1 FOR EACH PUPIL AND SET ABILITIES TO EQUAL REGRESSION COEFFICIENTS;
+        **Regression in SQL;
+        proc sql noprint;
+            create table comps1 as 
+                select a.*, ((bybar-babar)/bbbar) as isawg
+                    from (select UCINumber, 
+                        SessionAssessmentComponentID, 
+                        UnscaledMarks, mean(UnscaledMarks*beta) as bybar, 
+                        mean(beta*alpha) as babar, 
+                        mean (beta*beta) as bbbar 
+                    from comps group by UCINumber) a
 
-					order by SessionAssessmentComponentID;
-		quit;
+                    order by SessionAssessmentComponentID;
+        quit;
 
-		***REGRESSION 2 FOR EACH SessionAssessmentComponentID AND SET LOADINGS TO EQUAL REGRESSION COEFFICIENTS;
-		**Regression in SQL;
-		proc sql noprint;
-			create table comps2 as 
-				select a.*, 
-					((yxbar-ybar*xbar)/(x2bar-xbar*xbar)) as beta, 
-					(ybar-xbar*(yxbar-ybar*xbar)/(x2bar-xbar*xbar)) as alpha
-				from 
-					(
-				select UCINumber, 
-					SessionAssessmentComponentID, 
-					UnscaledMarks, 
-					isawg, 
-					mean(UnscaledMarks*isawg) as yxbar, 
-					mean(UnscaledMarks) as ybar, 
-					mean(isawg) as xbar, 
-					mean(isawg*isawg) as x2bar
-				from comps1 
-					group by SessionAssessmentComponentID
-					) a
-						order by UCINumber;
-		quit;
+        ***REGRESSION 2 FOR EACH SessionAssessmentComponentID AND SET LOADINGS TO EQUAL REGRESSION COEFFICIENTS;
+        **Regression in SQL;
+        proc sql noprint;
+            create table comps2 as 
+                select a.*, 
+                    ((yxbar-ybar*xbar)/(x2bar-xbar*xbar)) as beta, 
+                    (ybar-xbar*(yxbar-ybar*xbar)/(x2bar-xbar*xbar)) as alpha
+                from 
+                    (
+                select UCINumber, 
+                    SessionAssessmentComponentID, 
+                    UnscaledMarks, 
+                    isawg, 
+                    mean(UnscaledMarks*isawg) as yxbar, 
+                    mean(UnscaledMarks) as ybar, 
+                    mean(isawg) as xbar, 
+                    mean(isawg*isawg) as x2bar
+                from comps1 
+                    group by SessionAssessmentComponentID
+                    ) a
+                        order by UCINumber;
+        quit;
 
-		**Reinitialise;
-		data comps;
-			set comps2;
-			resid2=(UnscaledMarks-alpha-beta*isawg)**2;
-		run;
+        **Reinitialise;
+        data comps;
+            set comps2;
+            resid2=(UnscaledMarks-alpha-beta*isawg)**2;
+        run;
 
-		**Update convergence info;
-		proc means data=comps sum;
-			var resid2;
-			output out=ssq(drop=_type_ _freq_) sum=ssq;
-		run;
+        **Update convergence info;
+        proc means data=comps sum;
+            var resid2;
+            output out=ssq(drop=_type_ _freq_) sum=ssq;
+        run;
 
-		*current convergence if ssq reduces by less than 0.01% or if already done 200 iterations;
-		data converge;
-			merge converge ssq;
-			iters=iters+1;
+        *current convergence if ssq reduces by less than 0.01% or if already done 200 iterations;
+        data converge;
+            merge converge ssq;
+            iters=iters+1;
 
-			if iters>1 then
-				R2chg=(last-ssq)/last;
-			last=ssq;
-			stop=0+(R2chg<0.0001);
+            if iters>1 then
+                R2chg=(last-ssq)/last;
+            last=ssq;
+            stop=0+(R2chg<0.0001);
 
-			if iters>=200 then
-				stop=1;
-			drop ssq;
-		run;
+            if iters>=200 then
+                stop=1;
+            drop ssq;
+        run;
 
-		proc sql noprint;
-			select stop into :stop from converge;
-		quit;
+        proc sql noprint;
+            select stop into :stop from converge;
+        quit;
 
-	%END;
+    %END;
 
-	**Update ISAWG one final time and store things needed to calculate external ISAWG;
-	proc sql noprint;
-		create table &eisawgf as 
-			select a.*, 
-				((bybar-babar)/bbbar) as isawg
-			from (
-				select UCINumber, 
-					SessionAssessmentComponentID, 
-					UnscaledMarks, 
-					beta, 
-					alpha, 
-					mean(UnscaledMarks*beta) as bybar, 
-					mean(beta*alpha) as babar, 
-					mean (beta*beta) as bbbar,
-					count(beta) as ncomps 
-				from comps where beta ne . 
-					group by UCINumber
-				) a
-					order by SessionAssessmentComponentID;
-	quit;
+    **Update ISAWG one final time and store things needed to calculate external ISAWG;
+    proc sql noprint;
+        create table &eisawgf as 
+            select a.*, 
+                ((bybar-babar)/bbbar) as isawg
+            from (
+                select UCINumber, 
+                    SessionAssessmentComponentID, 
+                    UnscaledMarks, 
+                    beta, 
+                    alpha, 
+                    mean(UnscaledMarks*beta) as bybar, 
+                    mean(beta*alpha) as babar, 
+                    mean (beta*beta) as bbbar,
+                    count(beta) as ncomps 
+                from comps where beta ne . 
+                    group by UCINumber
+                ) a
+                    order by SessionAssessmentComponentID;
+    quit;
 
-	*calculate external isawgs;
-	data &eisawgf;
-		set &eisawgf;
+    *calculate external isawgs;
+    data &eisawgf;
+        set &eisawgf;
 
-		*calculate bits contributing to external isawg;
-		if ncomps>1 then
-			bybarA=(ncomps*bybar-UnscaledMarks*beta)/(ncomps-1);
+        *calculate bits contributing to external isawg;
+        if ncomps>1 then
+            bybarA=(ncomps*bybar-UnscaledMarks*beta)/(ncomps-1);
 
-		if ncomps>1 then
-			babarA=(ncomps*babar-alpha*beta)/(ncomps-1);
+        if ncomps>1 then
+            babarA=(ncomps*babar-alpha*beta)/(ncomps-1);
 
-		if ncomps>1 then
-			bbbarA=(ncomps*bbbar-beta*beta)/(ncomps-1);
+        if ncomps>1 then
+            bbbarA=(ncomps*bbbar-beta*beta)/(ncomps-1);
 
-		*calculate the external isawg itself;
-		if ncomps>1 then
-			Eisawg=((bybarA-babarA)/bbbarA);
-	run;
+        *calculate the external isawg itself;
+        if ncomps>1 then
+            Eisawg=((bybarA-babarA)/bbbarA);
+    run;
 
-	**Standardise isawgs and adjust component parameters (and external isagws) accordingly;
-	proc means data=&eisawgf noprint nway;
-		class UCINumber;
-		var isawg;
-		output 
-			out=mab(drop=_type_ _freq_) 
-			mean=isawg 
-			n=ncomp;
-	run;
+    **Standardise isawgs and adjust component parameters (and external isagws) accordingly;
+    proc means data=&eisawgf noprint nway;
+        class UCINumber;
+        var isawg;
+        output 
+            out=mab(drop=_type_ _freq_) 
+            mean=isawg 
+            n=ncomp;
+    run;
 
-	proc means data=mab mean std noprint;
-		var isawg;
-		output 
-			out=meanab(drop=_type_ _freq_) 
-			mean=mab 
-			std=sdab;
-	run;
+    proc means data=mab mean std noprint;
+        var isawg;
+        output 
+            out=meanab(drop=_type_ _freq_) 
+            mean=mab 
+            std=sdab;
+    run;
 
-	proc sql noprint;
-		select mab into :mab from meanab;
-	quit;
+    proc sql noprint;
+        select mab into :mab from meanab;
+    quit;
 
-	proc sql noprint;
-		select sdab into :sdab 
-			from meanab;
-	quit;
+    proc sql noprint;
+        select sdab into :sdab 
+            from meanab;
+    quit;
 
-	data &eisawgf;
-		set &eisawgf;
-		isawg=(isawg-&mab)/&sdab;
-		eisawg=(eisawg-&mab)/&sdab;
-		alpha=alpha+beta*&mab;
-		beta=beta*&sdab;
-	run;
+    data &eisawgf;
+        set &eisawgf;
+        isawg=(isawg-&mab)/&sdab;
+        eisawg=(eisawg-&mab)/&sdab;
+        alpha=alpha+beta*&mab;
+        beta=beta*&sdab;
+    run;
 
-	**Check correlation between internal and external isawg;
-	proc corr data=&eisawgf;
-		var isawg Eisawg;
-	run;
+    **Check correlation between internal and external isawg;
+    proc corr data=&eisawgf;
+        var isawg Eisawg;
+    run;
 
-	**save a file of isawgs and check this has the correct mean and SD;
-	proc means data=&eisawgf noprint nway;
-		class UCINumber;
-		var isawg;
-		output 
-			out=&isawgfile(drop=_type_ _freq_) 
-			mean=isawg 
-			n=ncomp;
-	run;
+    **save a file of isawgs and check this has the correct mean and SD;
+    proc means data=&eisawgf noprint nway;
+        class UCINumber;
+        var isawg;
+        output 
+            out=&isawgfile(drop=_type_ _freq_) 
+            mean=isawg 
+            n=ncomp;
+    run;
 
-	proc means data=&isawgfile;
-		var isawg;
-	run;
+    proc means data=&isawgfile;
+        var isawg;
+    run;
 
-	**Check alpha and betas reflect correct regression parameters;
-	data &eisawgf;
-		set &eisawgf;
-		predictions=alpha+beta*isawg;
-	run;
+    **Check alpha and betas reflect correct regression parameters;
+    data &eisawgf;
+        set &eisawgf;
+        predictions=alpha+beta*isawg;
+    run;
 
-	proc reg data=&eisawgf;
-		model UnscaledMarks=predictions;
-	run;
+    proc reg data=&eisawgf;
+        model UnscaledMarks=predictions;
+    run;
 
-	**coefficients may not be exactly 0 and 1 as the isawg is the last thing that was updated rather than alpha and beta;
-	**should be (very) close however;
-	***display the beta and m coefficients;
-	proc sort data=&eisawgf(keep=SessionAssessmentComponentID alpha beta) out=&coeffile nodupkey;
-		by SessionAssessmentComponentID;
-	run;
+    **coefficients may not be exactly 0 and 1 as the isawg is the last thing that was updated rather than alpha and beta;
+    **should be (very) close however;
+    ***display the beta and m coefficients;
+    proc sort data=&eisawgf(keep=SessionAssessmentComponentID alpha beta) out=&coeffile nodupkey;
+        by SessionAssessmentComponentID;
+    run;
 
-	proc print data=&coeffile;
-		var SessionAssessmentComponentID alpha beta;
-	run;
+    proc print data=&coeffile;
+        var SessionAssessmentComponentID alpha beta;
+    run;
 
-	data &eisawgf;
-		set &eisawgf;
-		keep UCINumber SessionAssessmentComponentID UnscaledMarks alpha beta isawg ncomps eisawg;
-	run;
+    data &eisawgf (rename =(UsedMarks = UnscaledMarks));
+        set &eisawgf;
+        keep BusinessStreamID SessionPartitionKey SessionID UCINumber SessionAssessmentComponentID UsedMarks alpha beta isawg ncomps eisawg isawg_run_time;
+        isawg_run_time = datetime();
+        SessionPartitionKey = &spk;
+        SessionID = &sessid;
+        
+    run;
 
-	proc sort data=&eisawgf out=&eisawgf;
-		by UCINumber SessionAssessmentComponentID;
-	run;
+    proc sort data=&eisawgf out=&eisawgf;
+        by UCINumber SessionAssessmentComponentID;
+    run;
 
 %mend;
 
 **Run the macro;
-%iterate(comps0,pupisawgs,saccoefs,CompsWithIsawg);
-
-* %macro iterate (dset, isawgfile, coeffile, eisawgf);
+%iterate(comps0, pupisawgs, saccoefs, CompsWithIsawg);
 
 * Note how long took to converge;
 %let f = %sysfunc(datetime());
 
 
 *Put convergence time into a dataset;
-data nk.conv_time&date;
-	seconds=intck('second', &s, &f);
-	start=put(&s, datetime21.2);
-	finish=put(&f, datetime21.2);
+data nk.isawg_conv_time&date;
+    seconds=intck('second', &s, &f);
+    start=put(&s, datetime21.2);
+    finish=put(&f, datetime21.2);
 run;
 
-*Write datasets to klirni user folder;
+*Write compswithisawg dataset to ISP warehouse research.ISAWG;
+
+/* First delete exisiting records */
+    proc sql;
+        delete from db_rs.ISAWG
+            where sessionID = &SessID and SessionPartitionKey = &spk;
+            quit;
+
+    proc sql;
+    insert into db_rs.ISAWG (SessionPartitionKey,
+                SessionID,
+                UCINumber, 
+                SessionAssessmentComponentID,
+                UsedMarks,
+                alpha,
+                beta,
+                isawg,
+                ncomps,
+                eisawg,
+                isawg_run_time)
+        select 
+                SessionPartitionKey,
+                SessionID,
+                UCINumber, 
+                SessionAssessmentComponentID,
+                UsedMarks,
+                alpha,
+                beta,
+                isawg,
+                ncomps,
+                eisawg,
+                isawg_run_time
+        from work.CompsWithIsawg
+    ;
+quit;
 
 data nk.CompsWithIsawg&date;
-	set CompsWithIsawg;
+    set CompsWithIsawg;
 run;
 
 data nk.saccoefs&date;
-	set saccoefs;
+    set saccoefs;
 run;
 
 data nk.pupisawgs&date;
-	set pupisawgs;
+    set pupisawgs;
 run;
 
 /**** create data set with store of isawgs for each pupil ****/
@@ -470,9 +512,9 @@ run;
 %macro append_status;
 * Add the figures for the latest run to the status table;
 %if %eval(&mLogtodb=1) %then %do;
-	libname db_write meta library="ISPWarehouse_Research"; 
-	proc append base=db_Write.MarkerMon_CM_ExecutionLog data=status;
-	run;
+    libname db_write meta library="ISPWarehouse_Research"; 
+    proc append base=db_Write.MarkerMon_CM_ExecutionLog data=status;
+    run;
 %end;
 %mend;
 %append_status;
@@ -513,7 +555,7 @@ PROC SQL;
           t1.SchoolID
       FROM db_ca.CandidateAssessmentEntries t1
       WHERE t1.SessionID = 5810
-	  ORDER BY AssessmentCode, AssessmentVersionNumber, OptionCode;
+      ORDER BY AssessmentCode, AssessmentVersionNumber, OptionCode;
 QUIT;
 
 /* the above gives, per cand assesscode, assessversno, option code*/
@@ -523,14 +565,14 @@ Option components table gives assesscode, assessversno, option code and componen
 /*%put(&asscode);*/
 
 PROC SQL;
-	CREATE TABLE key AS
-		SELECT AssessmentCode,
-			AssessmentVersionNumber,
-			OptionCode,
-			ComponentID
-		FROM db_qp.OptionComponents
-			WHERE AssessmentCode IN ("&aCode.")
-		ORDER BY AssessmentCode, AssessmentVersionNumber, OptionCode, ComponentID;
+    CREATE TABLE key AS
+        SELECT AssessmentCode,
+            AssessmentVersionNumber,
+            OptionCode,
+            ComponentID
+        FROM db_qp.OptionComponents
+            WHERE AssessmentCode IN ("&aCode.")
+        ORDER BY AssessmentCode, AssessmentVersionNumber, OptionCode, ComponentID;
 QUIT;
 
 /* Now need to merge on the key of option code to components to table entries */
@@ -551,17 +593,17 @@ run;
 **Just get SessionAssessmentComponentID, UCINumber and UnscaledMarks for relevant components;
 
 proc sql NOPRINT;
-	CREATE TABLE comps0 AS  
-		SELECT SessionAssessmentComponentID, 
-			UCINumber, 
-			UnscaledMarks,
-			count(UnscaledMarks) AS npupincomp 
-		FROM db_ca.CandidateComponentResults 
-			WHERE SessionPartitionKey=&spk AND UnscaledMarks ne .
-				AND SessionAssessmentComponentID 
-				IN (&SACList)
-			GROUP BY SessionAssessmentComponentID
-				ORDER BY SessionAssessmentComponentID
-	;
+    CREATE TABLE comps0 AS  
+        SELECT SessionAssessmentComponentID, 
+            UCINumber, 
+            UnscaledMarks,
+            count(UnscaledMarks) AS npupincomp 
+        FROM db_ca.CandidateComponentResults 
+            WHERE SessionPartitionKey=&spk AND UnscaledMarks ne .
+                AND SessionAssessmentComponentID 
+                IN (&SACList)
+            GROUP BY SessionAssessmentComponentID
+                ORDER BY SessionAssessmentComponentID
+    ;
 quit;
 */
