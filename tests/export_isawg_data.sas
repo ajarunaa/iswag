@@ -66,4 +66,4 @@ Export a specified sample of the ISAWG data
 
 %mend;
 
-%export_isawg_data(&filename., 100);
+%export_isawg_data(&filename., 1000);

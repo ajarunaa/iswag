@@ -1,0 +1,109 @@
+---
+title: Analysis of ISAWG results
+author: James Keirstead
+date: 17 May 2016
+documentclass: ardarticle
+output: 
+  pdf_document: 
+    latex_engine: xelatex
+    template: ard-pandoc-template.tex
+---
+
+```{r setup, echo=FALSE, message=FALSE}
+library(knitr)
+opts_chunk$set(echo=FALSE, fig.width = 8, fig.height = 5,
+               message = FALSE, warning = FALSE)
+
+library(ggplot2)
+library(scales)
+library(dplyr)
+library(caard)
+library(reshape2)
+
+fill_colour <- CA_colours[2, 1]
+
+#' Load ISAWG data for testing
+#'
+#' @return a data frame with a sample of ISAWG data
+load_ISAWG_data <- function() {
+  fn <- "sample-isawg-results.csv"
+  
+  if (file.exists(fn)) {
+    readr::read_csv(fn)
+  } else {
+    msg <- sprintf("Unable to find ISAWG data file '%s'.  Please run 'export_isawg_data.sas' to generate sample data.", fn)
+    stop(msg)
+  }
+}
+
+# Load the data
+df <- load_ISAWG_data()
+n <- length(unique(df$UCINumber))
+session_id <- unique(df$SessionID)
+spk <- unique(df$SessionPartitionKey)
+
+library(stringr)
+year <- 2000 + as.numeric(str_sub(spk, end=2))
+bs <- ifelse(spk %% 100 == 1, "OCR",
+             ifelse(spk %% 100 == 2, "CIE", "Cambridge English"))
+```
+
+This report presents a summary of results from the Instant Summary of Achievement Without Grades (ISAWG) SAS calculation.  It was generated using a random sample of `r n` candidates from `r bs`'s `r year` session `r session_id`.
+The ISAWG method is described in Tom Benton's 2015 research project report.
+
+# Verify assumptions
+
+The ISAWG measure can be interpreted as the results of a linear regression and the SAS code generates the slope and intercept of this line.  The input data are normalised so that we expect the $\alpha$ coefficient to be centered on 0 and the $\beta$ coefficient centered on 1.  The histograms below show these distributions.
+
+```{r coefficients}
+tmp <- df %>%
+  select(Alpha, Beta, UCINumber, SessionAssessmentComponentID) %>%
+  melt(id = c("UCINumber", "SessionAssessmentComponentID"))
+
+lines <- data.frame(variable = c("Alpha", "Beta"),
+                    value = c(0, 1))
+ggplot(tmp, aes(x = value)) + 
+  geom_histogram(aes(y = ..density..), fill = fill_colour) + 
+  geom_vline(data = lines, aes(xintercept = value)) +
+  facet_wrap(~ variable, ncol=2) +
+  theme_ca() +
+  labs(x = "Coefficient value")
+```
+
+```{r shapiro}
+df <- df %>%
+  mutate(residual = UsedMarks - Alpha - Beta * ISAWG)
+
+set.seed(12345)
+shapiro <- shapiro.test(sample(df$residual, 1000))
+
+ttest <- t.test(df$residual, mu = 0)
+```
+
+We can also check the assumptions of linear regression: namely that the residuals are normally-distributed (`r ifelse(shapiro$p.value < 0.05, "Yes", "No")`, Shapiro-Wilk $p$ = `r sprintf("%.4f", shapiro$p.value)`) and centered on zero (`r ifelse(ttest$p.value > 0.05, "Yes", "No")`, $\mu$ = `r ttest$estimate`, Student's $t$ test $p$ = `r ttest$p.value`).
+
+```{r residuals}
+ggplot(df, aes(x = UsedMarks - Alpha - Beta * ISAWG)) + 
+  geom_histogram(fill = fill_colour) + 
+  geom_vline(xintercept = 0) +
+  labs(x = "Residual") + 
+  theme_ca()
+```
+
+# Validity of ISAWG for prediction
+
+```{r cor-test}
+cor <- cor.test(df$ISAWG, df$EISAWG)$estimate
+
+outlier <- df %>% filter(ncomps > 1, EISAWG < -20)
+```
+
+In order for the ISAWG measure to be used in grading, we should check that a candidate's ISAWG measure for a given component is correlated to their ISAWG score on all components excluding for this component (the so-called *external ISAWG*).  The figure below shows this as a scatterplot for candidates whose ISAWG score was calculated with more than 1 component (i.e. they have a defined external ISAWG) and the correlation is `r cor`.  However this includes one exceptional outlier (candidate `r outlier$UCINumber`).
+
+```{r isawg-prediction}
+tmp <- df %>% filter(ncomps > 1)
+ggplot(tmp, aes(x = ISAWG, y = EISAWG)) + 
+  geom_point() +
+  geom_smooth(method = "lm", color = fill_colour) + 
+  theme_ca()
+```
