@@ -80,13 +80,11 @@ shapiro <- shapiro.test(sample(df$residual, 1000))
 ttest <- t.test(df$residual, mu = 0)
 ```
 
-We can also check the assumptions of linear regression: namely that the residuals are normally-distributed (`r ifelse(shapiro$p.value < 0.05, "Yes", "No")`, Shapiro-Wilk $p$ = `r sprintf("%.4f", shapiro$p.value)`) and centered on zero (`r ifelse(ttest$p.value > 0.05, "Yes", "No")`, $\mu$ = `r ttest$estimate`, Student's $t$ test $p$ = `r ttest$p.value`).
+A histogram of the ISAWG measure also provides a basic check of the results.
 
 ```{r residuals}
-ggplot(df, aes(x = UsedMarks - Alpha - Beta * ISAWG)) + 
+ggplot(df, aes(x = ISAWG)) + 
   geom_histogram(fill = fill_colour) + 
-  geom_vline(xintercept = 0) +
-  labs(x = "Residual") + 
   theme_ca()
 ```
 
