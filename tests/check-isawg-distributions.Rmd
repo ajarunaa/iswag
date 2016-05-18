@@ -1,7 +1,7 @@
 ---
 title: Analysis of ISAWG results
 author: James Keirstead
-date: 17 May 2016
+date: 18 May 2016
 documentclass: ardarticle
 output: 
   pdf_document: 
@@ -100,7 +100,7 @@ words <- numbers2words(nrow(outlier))
 
 ```
 
-In order for the ISAWG measure to be used in grading, we should check that a candidate's raw marks for a given component are correlated to their ISAWG score on all components excluding for this component (the so-called external ISAWG or EISAWG).  The figure below shows this as a scatterplot for candidates whose ISAWG score was calculated with more than 1 component (i.e. they have a defined external ISAWG) and the correlation is `r cor`; this excludes `r words` exceptional outlier (candidate `r outlier$UCINumber`, EISAWG = `r outlier$EISAWG`).
+In order for the ISAWG measure to be used in grading, we should check that a candidate's raw marks for a given component are correlated to their ISAWG score on all components excluding this component (the so-called external ISAWG or EISAWG).  The figure below shows this as a scatterplot for candidates whose ISAWG score was calculated with more than 1 component (i.e. they have a defined external ISAWG) and the correlation is `r cor`; this excludes `r words` exceptional outlier (candidate `r outlier$UCINumber`, EISAWG = `r outlier$EISAWG`).
 
 ```{r isawg-prediction}
 ggplot(tmp, aes(x = EISAWG, y = UsedMarks)) + 
