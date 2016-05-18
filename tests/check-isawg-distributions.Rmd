@@ -49,13 +49,10 @@ bs <- ifelse(spk %% 100 == 1, "OCR",
 ```
 
 This report presents a summary of results from the Instant Summary of Achievement Without Grades (ISAWG) SAS calculation.  It was generated using a random sample of `r n` candidates from `r bs`'s `r year` session `r session_id`.
-The ISAWG method is described in Tom Benton's 2015 research project report.
 
-# Verify assumptions
+The ISAWG measure is described in Tom Benton's 2015 research project report and it can be interpreted as $x_i$ in the linear expression $y_{ij} = \alpha_j + \beta_j x_i$ (where $i$ refers to a candidate and $j$ to an assessment component).  Using the alternating regressions method, the SAS code generates the slope and intercept of this line from normalised input data.  So we expect the $\alpha$ coefficient to be centered on 0 and the $\beta$ coefficient centered on 1.
 
-The ISAWG measure can be interpreted as the results of a linear regression and the SAS code generates the slope and intercept of this line.  The input data are normalised so that we expect the $\alpha$ coefficient to be centered on 0 and the $\beta$ coefficient centered on 1.  The histograms below show these distributions.
-
-```{r coefficients}
+```{r coefficients, fig.height = 3}
 tmp <- df %>%
   select(Alpha, Beta, UCINumber, SessionAssessmentComponentID) %>%
   melt(id = c("UCINumber", "SessionAssessmentComponentID"))
@@ -65,12 +62,12 @@ lines <- data.frame(variable = c("Alpha", "Beta"),
 ggplot(tmp, aes(x = value)) + 
   geom_histogram(aes(y = ..density..), fill = fill_colour) + 
   geom_vline(data = lines, aes(xintercept = value)) +
-  facet_wrap(~ variable, ncol=2) +
+  facet_wrap(~ variable, ncol=2, scale="free_x") +
   theme_ca() +
   labs(x = "Coefficient value")
 ```
 
-```{r shapiro}
+```{r shapiro, eval=FALSE}
 df <- df %>%
   mutate(residual = UsedMarks - Alpha - Beta * ISAWG)
 
@@ -80,28 +77,35 @@ shapiro <- shapiro.test(sample(df$residual, 1000))
 ttest <- t.test(df$residual, mu = 0)
 ```
 
-A histogram of the ISAWG measure also provides a basic check of the results.
+Similarly the ISAWG measure itself should be approximately normally distributed with a mean of 0 and a standard deviation of 1, as shown below.
 
-```{r residuals}
+```{r isawg-dist, fig.height=3}
 ggplot(df, aes(x = ISAWG)) + 
-  geom_histogram(fill = fill_colour) + 
+  geom_histogram(aes(y = ..density..), fill = fill_colour) + 
+  stat_function(fun = dnorm, args = list(mean = 0, sd = 1)) +
   theme_ca()
 ```
 
 # Validity of ISAWG for prediction
 
 ```{r cor-test}
-cor <- cor.test(df$ISAWG, df$EISAWG)$estimate
+tmp <- df %>%
+  filter(Beta > 0.1, !is.na(EISAWG), EISAWG > -20 )
+cor <- cor.test(tmp$UsedMarks, tmp$EISAWG)$estimate
 
 outlier <- df %>% filter(ncomps > 1, EISAWG < -20)
+
+devtools::source_gist("150cb9901529da58124a")
+words <- numbers2words(nrow(outlier))
+
 ```
 
-In order for the ISAWG measure to be used in grading, we should check that a candidate's ISAWG measure for a given component is correlated to their ISAWG score on all components excluding for this component (the so-called *external ISAWG*).  The figure below shows this as a scatterplot for candidates whose ISAWG score was calculated with more than 1 component (i.e. they have a defined external ISAWG) and the correlation is `r cor`.  However this includes one exceptional outlier (candidate `r outlier$UCINumber`).
+In order for the ISAWG measure to be used in grading, we should check that a candidate's raw marks for a given component are correlated to their ISAWG score on all components excluding for this component (the so-called external ISAWG or EISAWG).  The figure below shows this as a scatterplot for candidates whose ISAWG score was calculated with more than 1 component (i.e. they have a defined external ISAWG) and the correlation is `r cor`; this excludes `r words` exceptional outlier (candidate `r outlier$UCINumber`, EISAWG = `r outlier$EISAWG`).
 
 ```{r isawg-prediction}
-tmp <- df %>% filter(ncomps > 1)
-ggplot(tmp, aes(x = ISAWG, y = EISAWG)) + 
-  geom_point() +
+ggplot(tmp, aes(x = EISAWG, y = UsedMarks)) + 
+  geom_point(alpha = 0.2) +
   geom_smooth(method = "lm", color = fill_colour) + 
-  theme_ca()
+  theme_ca() +
+  labs(y = "Normalised raw marks")
 ```
