@@ -1,18 +1,10 @@
 /**********************************************************************
 Code to generate TCB's Instant Summary of Achievement without Grades
 
-
-Run on UAT (incl create table on UAT)
-Once this is ok then promote to PRD
-Backfill with data from previous sessions
  
 ***********************************************************************/
 
 /* Define libnames */
-/* Store convergence data to my SAS folder for now */
-
-libname nk "\\spsasap002\SASDATA_prd\ARD\UserFolders\klirni";
-
 libname db_ca meta library = "ISPWarehouse_CandidateAssessment";
 libname db_s  meta library = "ISPWarehouse_Session";
 libname db_qp meta library = "ISPWarehouse_QuestionPapers";
@@ -397,7 +389,7 @@ run;
 
 
 /* Put convergence time into a dataset */
-data nk.isawg_conv_time&sysdate;
+data refdata.isawg_conv_time&sysdate;
     seconds = intck('second', &s, &f);
     start = put(&s, datetime21.2);
     finish = put(&f, datetime21.2);
@@ -442,5 +434,4 @@ quit;
 %end;
 %mend process_sessions;
 
-options mprint mlogic mprintnest symbolgen;
 %process_sessions;
