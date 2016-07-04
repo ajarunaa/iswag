@@ -1,3 +1,9 @@
+InstantSummaryOfAchievement 1.0.1 (04 July 2016)
+===============================================
+
+Minor edit to run for multiple sessions and business streams and to add CandidateNumber and CentreNUmber to the results table.
+
+
 InstantSummaryOfAchievement 1.0.0 (24 May 2016)
 ===============================================
 
