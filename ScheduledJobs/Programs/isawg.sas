@@ -1,7 +1,8 @@
 /**********************************************************************
 Code to generate TCB's Instant Summary of Achievement without Grades
 
- 
+Last updated 04/07/2016
+Edited to allow to run for multiple sessions and to add CentreNumber and CandidateNumber to the table
 ***********************************************************************/
 
 /* Define libnames */
@@ -92,7 +93,9 @@ quit;
         proc sql noprint;
             create table comps1 as 
                 select a.*, ((bybar - babar) / bbbar) as isawg
-                    from (select UCINumber, 
+                    from (select UCINumber,
+                        CandidateNumber,
+                        CentreNumber, 
                         SessionAssessmentComponentID, 
                         UnscaledMarks, mean(UnscaledMarks * beta) as bybar, 
                         mean(beta * alpha) as babar, 
@@ -112,6 +115,8 @@ quit;
                 from 
                     (
                 select UCINumber, 
+                        CandidateNumber,
+                        CentreNumber,
                     SessionAssessmentComponentID, 
                     UnscaledMarks, 
                     isawg, 
@@ -165,6 +170,8 @@ quit;
                 ((bybar - babar) / bbbar) as isawg
             from (
                 select UCINumber, 
+                    CandidateNumber,
+                    CentreNumber,
                     SessionAssessmentComponentID, 
                     UnscaledMarks, 
                     beta, 
@@ -273,7 +280,7 @@ quit;
         var SessionAssessmentComponentID alpha beta;
     run;
 
-    data work.&eisawgf (keep =  SessionPartitionKey SessionID UCINumber SessionAssessmentComponentID UsedMarks alpha beta isawg ncomps eisawg isawg_run_time);
+    data work.&eisawgf (keep =  SessionPartitionKey SessionID UCINumber CandidateNumber CentreNumber SessionAssessmentComponentID UsedMarks alpha beta isawg ncomps eisawg isawg_run_time);
         set work.&eisawgf (rename = (UnscaledMarks = UsedMarks));
         isawg_run_time = datetime();
         SessionPartitionKey = &spk;
@@ -287,34 +294,29 @@ quit;
 %mend;
 
 
-
-
-
-
-/* Get Sessions to run for  and run the iterate macro for these */
-
-%macro process_sessions;
-
     proc sql noprint;
-        select count(*) into :n_sessions from refdata.included_sessions;
+        select count(*) into :n_sessions 
+        from refdata.included_sessions;
     quit;
 
     %let n_sessions = &n_sessions;
-
-    %do i = 1 %to &n_sessions;
 
     proc sql noprint;
         select SessionID into :SessionID1 - :SessionID&n_sessions from refdata.included_sessions;
         select SessionPartitionKey into :Spk1 - :Spk&n_sessions from refdata.included_sessions;
     quit;
 
+/* Get Sessions to run for  and run the iterate macro for these */
+
+%macro process_sessions;
+
+    %do n_sessions = 1 %to &n_sessions;
+
     %let SessionID = &&SessionID&n_sessions;
     %let Spk = &&Spk&n_sessions;
 
     %put &sessionid;
     %put &spk;
-
-
 
 
 /* Get session assessment component ids of interest for the session of interest*/
@@ -346,7 +348,9 @@ quit;
 proc sql NOPRINT;
     CREATE TABLE work.comps0 AS  
         SELECT SessionAssessmentComponentID, 
-            UCINumber, 
+            UCINumber,
+            CandidateNumber,
+            CentreNumber, 
             UnscaledMarks,
             count(UnscaledMarks) AS npupincomp 
         FROM db_ca.CandidateComponentResults 
@@ -397,7 +401,7 @@ run;
 
 /* Write compswithisawg dataset to ISP warehouse research.ISAWG */
 
-/* First delete exisiting records */
+ First delete exisiting records 
     proc sql;
         delete from db_rs.ISAWG
             where sessionID = &SessionID and SessionPartitionKey = &spk;
@@ -407,6 +411,8 @@ run;
     insert into db_rs.ISAWG (SessionPartitionKey,
                 SessionID,
                 UCINumber, 
+                CandidateNumber,
+                CentreNumber,
                 SessionAssessmentComponentID,
                 UsedMarks,
                 alpha,
@@ -419,6 +425,8 @@ run;
                 SessionPartitionKey,
                 SessionID,
                 UCINumber, 
+                CandidateNumber,
+                CentreNumber,
                 SessionAssessmentComponentID,
                 UsedMarks,
                 alpha,
