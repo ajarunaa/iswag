@@ -1,0 +1,27 @@
+InstantSummaryOfAchievement
+===========================
+
+Maintainer: Nicole Klir <Klir.N@cambridgeassessment.org.uk>
+
+# About
+The Instant Summary of Achievement (ISAWG) measure is a single measure, summarising a candidates achievement in all the exams they have taken with either OCR or CIE within a given session.
+
+ISAWG uses Principal Components Analysis (PCA) calculated using the 'alternating regression' approach to provide an estimate of the overall ability of each candidate. It is based upon candidates raw scores and as such has the potential to be used in awarding. 
+
+Further information is available in Tom Benton’s 2015 research project report (Y:\RD\Internal\Final Reports\2015\TCB_5.10_GradeFreeSummariesOfAchievementv2.pdf)
+
+
+# Input
+- Run the Setup scripts to populate the data in refdata to start running for a particular session.  
+- The ISAWG is an overnight scheduled job.
+- THe ISAWG is based on the available marks for a particular candidate and as such updates every time new marks are received.
+
+# Output
+- Statistics in ISPWarehouse tables:
+	ISAWG - Candidates score calculated from all components
+	EISAWG - Candidates score calculated from all components except the one of interest
+	Alpha - PCA coefficient for the component
+	Beta - PCA coefficient for the component
+	ncomps - Number of components included in the ISAWG calculation
+	UsedMarks - Marks used in the calculation (Note: these are standardised within the analysis by transforming the marks on each assessment to have a mean of zero and a standard deviation of one amongst the candidates that took the assessment)
+
