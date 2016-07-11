@@ -1,4 +1,4 @@
-InstantSummaryOfAchievement 1.1.0-0 (11 July 2016)
+InstantSummaryOfAchievement 1.1.0 (11 July 2016)
 ===============================================
 
 * Minor edit to run for multiple sessions and business streams and to
