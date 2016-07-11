@@ -401,7 +401,7 @@ run;
 
 /* Write compswithisawg dataset to ISP warehouse research.ISAWG */
 
- First delete exisiting records 
+/* First delete exisiting records */
     proc sql;
         delete from db_rs.ISAWG
             where sessionID = &SessionID and SessionPartitionKey = &spk;
