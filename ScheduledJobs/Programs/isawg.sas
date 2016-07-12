@@ -1,16 +1,17 @@
 /**********************************************************************
 Code to generate TCB's Instant Summary of Achievement without Grades
 
-Last updated 04/07/2016
-Edited to allow to run for multiple sessions and to add CentreNumber and CandidateNumber to the table
+Last updated: 2016-07-12 by James Keirstead
+    Modified to run on the Data Lake
 ***********************************************************************/
 
+options fullstimer;
+
 /* Define libnames */
-libname db_ca meta library = "ISPWarehouse_CandidateAssessment";
-libname db_s  meta library = "ISPWarehouse_Session";
-libname db_qp meta library = "ISPWarehouse_QuestionPapers";
-libname db_sd meta library = "ISPWarehouse_StaticData";
-libname db_rs meta library = "ISPWarehouse_Research";
+libname dl_ca odbc datasrc="Data_Lake" schema = "ods_CandidateAssessment";
+libname dl_s  odbc datasrc="Data_Lake" schema = "ods_Session";
+libname dl_rs  odbc datasrc="Data_Lake" schema = "keirsj_scratch";
+
 
 %let filepath = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\;
 LIBNAME refdata "&filepath.\Data\";
@@ -20,7 +21,7 @@ proc sql noprint;
     select count(*) into :SessionCnt trimmed from refdata.included_sessions;
 quit;
 
-%put &sessioncnt;
+%put Processing &sessioncnt. sessions;
 
 /* Abort if no sessions to process */
 
@@ -48,7 +49,7 @@ quit;
     /* STANDARDISE UNSCALED MARKS SO ALTERNATING REGRESSION WILL NOT GIVE MORE WEIGHT TO 
     COMPONENTS WITH BIGGER SDS */
     proc sql noprint;
-        create table comps as
+        create table work.comps as
             select     *,
                 mean(UnscaledMarks) as rawmean, 
                 std(UnscaledMarks) as rawsd, 
@@ -60,7 +61,7 @@ quit;
 
    /* Standardise the marks */
     data work.comps;
-        set comps;
+        set work.comps;
         UnscaledMarks = (UnscaledMarks - rawmean) / rawsd;
     run;
 
@@ -83,7 +84,7 @@ quit;
     run;
 
     proc sql noprint;
-        select stop into :stop from converge;
+        select stop into :stop from work.converge;
     quit;
 
     %DO %WHILE (&stop < 1);
@@ -91,7 +92,7 @@ quit;
         /***REGRESSION 1 FOR EACH PUPIL AND SET ABILITIES TO EQUAL REGRESSION COEFFICIENTS 
         Regression in SQL */
         proc sql noprint;
-            create table comps1 as 
+            create table work.comps1 as 
                 select a.*, ((bybar - babar) / bbbar) as isawg
                     from (select UCINumber,
                         CandidateNumber,
@@ -100,7 +101,7 @@ quit;
                         UnscaledMarks, mean(UnscaledMarks * beta) as bybar, 
                         mean(beta * alpha) as babar, 
                         mean (beta * beta) as bbbar 
-                    from comps group by UCINumber) a
+                    from work.comps group by UCINumber) a
 
                     order by SessionAssessmentComponentID;
         quit;
@@ -124,7 +125,7 @@ quit;
                     mean(UnscaledMarks) as ybar, 
                     mean(isawg) as xbar, 
                     mean(isawg * isawg) as x2bar
-                from comps1 
+                from work.comps1 
                     group by SessionAssessmentComponentID
                     ) a
                         order by UCINumber;
@@ -139,7 +140,7 @@ quit;
         /**Update convergence info */
         proc means data = work.comps sum;
             var resid2;
-            output out = ssq(drop = _type_ _freq_) sum = ssq;
+            output out = work.ssq(drop = _type_ _freq_) sum = ssq;
         run;
 
         /*current convergence if ssq reduces by less than 0.01% or if already done 200 iterations */
@@ -210,26 +211,26 @@ quit;
         class UCINumber;
         var isawg;
         output 
-            out = mab(drop = _type_ _freq_) 
+            out = work.mab(drop = _type_ _freq_) 
             mean = isawg 
             n = ncomp;
     run;
 
-    proc means data = mab mean std noprint;
+    proc means data = work.mab mean std noprint;
         var isawg;
         output 
-            out = meanab(drop = _type_ _freq_) 
+            out = work.meanab(drop = _type_ _freq_) 
             mean = mab 
             std = sdab;
     run;
 
     proc sql noprint;
-        select mab into :mab from meanab;
+        select mab into :mab from work.meanab;
     quit;
 
     proc sql noprint;
         select sdab into :sdab 
-            from meanab;
+            from work.meanab;
     quit;
 
     data work.&eisawgf;
@@ -324,7 +325,7 @@ proc sql NOPRINT;
     CREATE TABLE work.sacs AS
         SELECT SessionAssessmentComponentID,
             AssessmentComponentID
-        FROM db_s.SessionAssessmentComponents 
+        FROM dl_s.base_SessionAssessmentComponents 
             WHERE SessionPartitionKey = &spk
                 AND sessionid = &sessionID
             ORDER BY SessionAssessmentComponentID;
@@ -343,18 +344,18 @@ quit;
 
 %put (&SACList);
 
-
 /**Just get SessionAssessmentComponentID, UCINumber and UnscaledMarks for relevant components */
-proc sql NOPRINT;
+proc sql;
+   
     CREATE TABLE work.comps0 AS  
         SELECT SessionAssessmentComponentID, 
             UCINumber,
             CandidateNumber,
             CentreNumber, 
-            UnscaledMarks,
+            input(UnscaledMarks, 7.1) as UnscaledMarks,
             count(UnscaledMarks) AS npupincomp 
-        FROM db_ca.CandidateComponentResults 
-            WHERE SessionPartitionKey = &spk AND UnscaledMarks ne .
+        FROM dl_ca.base_CandidateComponentResults 
+            WHERE SessionPartitionKey = &spk AND UnscaledMarks ne ""
                 AND SessionAssessmentComponentID 
                 IN (&SACList)
             GROUP BY SessionAssessmentComponentID
@@ -403,12 +404,12 @@ run;
 
 /* First delete exisiting records */
     proc sql;
-        delete from db_rs.ISAWG
+        delete from dl_rs.ISAWG
             where sessionID = &SessionID and SessionPartitionKey = &spk;
             quit;
 
     proc sql;
-    insert into db_rs.ISAWG (SessionPartitionKey,
+    insert into dl_rs.ISAWG (SessionPartitionKey,
                 SessionID,
                 UCINumber, 
                 CandidateNumber,
