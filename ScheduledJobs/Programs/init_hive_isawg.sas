@@ -52,7 +52,7 @@ Initialise the ISAWG table on HIVE
 
 %mend;
 
-%init_hive_isawg(dl_out.ISAWG)
+%init_hive_isawg(work.ISAWG)
 
 
 

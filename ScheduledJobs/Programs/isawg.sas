@@ -12,6 +12,7 @@ libname dl_ca odbc datasrc="Data_Lake" schema = "ods_CandidateAssessment";
 libname dl_s  odbc datasrc="Data_Lake" schema = "ods_Session";
 libname dl_rs  odbc datasrc="Data_Lake" schema = "keirsj_scratch";
 
+%let output = work.isawg;
 
 %let filepath = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\;
 LIBNAME refdata "&filepath.\Data\";
@@ -407,12 +408,12 @@ run;
 
 /* First delete exisiting records */
     proc sql;
-        delete from dl_rs.ISAWG
+        delete from &output
             where sessionID = &SessionID and SessionPartitionKey = &spk;
             quit;
 
     proc sql;
-    insert into dl_rs.ISAWG (SessionPartitionKey,
+    insert into &output (SessionPartitionKey,
                 SessionID,
                 UCINumber, 
                 CandidateNumber,
