@@ -359,16 +359,19 @@ proc sql;
                 AND SessionAssessmentComponentID 
                 IN (&SACList)
             GROUP BY SessionAssessmentComponentID
-                ORDER BY SessionAssessmentComponentID
+            HAVING count(UnscaledMarks) >=10
+            ORDER BY SessionAssessmentComponentID
+            
     ;
 quit;
 
 
-/***Only keep components done by at least 10 pupils */
+/***Only keep components done by at least 10 pupils 
 data work.comps0;
     set work.comps0;
     where npupincomp >= 10;
 run;
+*/
 
 /* Make a file of initial parameter estimates
  (alternatively could use existing ones if these were stored)*/
