@@ -1,5 +1,13 @@
+/*
+Calculates the externalise ISAWG excluding a user-specified list of assessment components to exclude
+Cara Crawford and Tom Benton
+22 September 2016
 
-
+@param spk the session partition key
+@param sessid the session id
+@param exccodes a space separated list of SessionAssessmentComponentIDs to exclude
+@param outfile the name of the dataset in which to store the results
+*/
 %macro eisawg(spk,sessid,exccodes,outfile);
 
 libname A_CA meta library="ISPWarehouse_CandidateAssessment";
