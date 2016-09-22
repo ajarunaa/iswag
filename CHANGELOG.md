@@ -1,3 +1,9 @@
+InstantSummaryOfAchievement 1.2.0-0 (22 September 2016)
+===============================================
+
+* Added a utility script to calculate the external ISAWG for a custom
+  list of excluded components (via Cara Crawford and Tom Benton) (#3)
+
 InstantSummaryOfAchievement 1.1.0 (11 July 2016)
 ===============================================
 
