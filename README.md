@@ -42,3 +42,13 @@ Creates a table `ISAWG` in `ISPWarehouse_Research` with the following columns:
   assessment to have a mean of zero and a standard deviation of one
   amongst the candidates that took the assessment)
 
+
+# Contents
+
+- `ScheduledJobs` contains the code and Enterprise Guide project file
+  for the deployed SAS service.
+- `Setup` contains an Enterprise Guide project used to configure the
+  service
+- `utilities` miscellaneous scripts related to ISAWG.  Includes some
+  tests to ensure that ISAWG is being calculated correctly and a macro
+  to calculate a custom externalised ISAWG.
