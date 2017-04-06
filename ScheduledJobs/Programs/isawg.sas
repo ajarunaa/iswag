@@ -17,7 +17,8 @@ LIBNAME refdata "&filepath.\Data\";
 
 /* Get the number of sessions to process */
 proc sql noprint;
-    select count(*) into :SessionCnt trimmed from refdata.included_sessions;
+    select count(*) into :SessionCnt trimmed from refdata.included_sessions
+    where today() between StartDate and EndDate;
 quit;
 
 %put &sessioncnt;
@@ -296,14 +297,15 @@ quit;
 
     proc sql noprint;
         select count(*) into :n_sessions 
-        from refdata.included_sessions;
+        from refdata.included_sessions
+        where today() between StartDate and EndDate;
     quit;
 
     %let n_sessions = &n_sessions;
 
     proc sql noprint;
-        select SessionID into :SessionID1 - :SessionID&n_sessions from refdata.included_sessions;
-        select SessionPartitionKey into :Spk1 - :Spk&n_sessions from refdata.included_sessions;
+        select SessionID into :SessionID1 - :SessionID&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
+        select SessionPartitionKey into :Spk1 - :Spk&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
     quit;
 
 /* Get Sessions to run for  and run the iterate macro for these */
@@ -379,25 +381,8 @@ data work.startpars;
 run;
 
 
-
-/* to track length of time taken to converge */
-%let s = %sysfunc(datetime());
-
-
-
 /**Run the macro */
 %iterate(comps0, pupisawgs, saccoefs, CompsWithIsawg);
-
-/* Note how long took to converge */
-%let f = %sysfunc(datetime());
-
-
-/* Put convergence time into a dataset */
-data refdata.isawg_conv_time&sysdate;
-    seconds = intck('second', &s, &f);
-    start = put(&s, datetime21.2);
-    finish = put(&f, datetime21.2);
-run;
 
 /* Write compswithisawg dataset to ISP warehouse research.ISAWG */
 
