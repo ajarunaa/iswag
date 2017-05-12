@@ -15,14 +15,13 @@ overall ability of each candidate. It is based upon candidates raw
 scores and as such has the potential to be used in awarding.
 
 Further information is available in Tom Benton's 2015 research project
-report (`Y:\RD\Internal\Final
-Reports\2015\TCB_5.10_GradeFreeSummariesOfAchievementv2.pdf`)
+report (Y:\RD\Internal\Final
+Reports\2015\TCB_5.10_GradeFreeSummariesOfAchievementv2.pdf)
 
 
 # Input
 
-- Run the Setup scripts to populate the data in refdata to start
-  running for a particular session.
+- Run the Setup script `Sessions_GenerateIncludedList` to run for a particular session over the required time frame.
 - The ISAWG is an overnight scheduled job.
 - The ISAWG is based on the available marks for a particular candidate
   and as such updates every time new marks are received.
