@@ -1,12 +1,15 @@
 /*
 Macros to look for links (i.e. common candidates) between assessment components 
 in the ISAWG data.
-*/
 
-/*
 Macro to get the number of observations in a data set (used inside the next method)
 Creates the macro variables "nobs", which is the number of cases in the data set 
 given as the input
+*/
+
+/* 
+Tom Benton
+April 2018
 */
 %macro get_obs(ds);
     %global dset nvars nobs;
