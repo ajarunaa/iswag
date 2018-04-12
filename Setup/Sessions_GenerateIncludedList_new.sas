@@ -1,0 +1,24 @@
+
+
+/* Edit the cards statement to include which sessions to process ISAWG for*/
+
+
+/* set path and libnames*/
+%let filepath = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\;
+libname refdata "&filepath.\Data";
+
+
+/* Edit Cards with list of Sessions to be processed between particular dates */
+data refdata.included_Sessions;
+    format SessionID 5. SessionPartitionKey 4. Business_Stream $3. StartDate date9. EndDate date9.;
+    input @1 SessionID :5.
+        @7 SessionPartitionKey 4.
+        @12 Business_Stream  $3.
+	@16 CommonCandidates $4
+        @21 StartDate date9. 
+        @31 EndDate date9.;
+    cards;
+
+14204 1802 CIE 20 14MAR2018 06JUL2018
+;
+run;
