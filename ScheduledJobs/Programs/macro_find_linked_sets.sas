@@ -247,7 +247,7 @@ either directly or indirectly linked
     %END;
 
     proc datasets nolist;
-        delete tempcomps linkedlist;
+        delete tempcomps linkedlist remainingcompdata;
     quit;
 
 %mend find_linked_sets;

@@ -31,7 +31,7 @@ April 2018
 
         %calculate_isawg(marks3, pupisawgs, saccoefs, CompsWithIsawg);
 
-        data allisawgs;
+        data allisawgs_&SessionID;
             set allisawgs CompsWithISAWG (in = b);
 
             if b then
@@ -47,7 +47,9 @@ April 2018
         */
         proc sql;
             delete from db_adhoc.ISAWG_temp
-                where sessionID = &SessionID and SessionPartitionKey = &spk;
+                where sessionID = &SessionID 
+                    and SessionPartitionKey = &spk
+                    and linkset = &currlink;
         quit;
 
         proc sql;
@@ -80,12 +82,12 @@ April 2018
                 eisawg,
                 LinkSet,
                 isawg_run_time
-            from work.AllIsawgs
+            from work.allisawgs_&SessionID
             ;
         quit;
 
         proc datasets nolist;   
-            delete kellyres startpars compswithisawg pupisawgs;
+            delete kellyres startpars compswithisawg pupisawgs links: marks3;
         quit;
 
     %end;
