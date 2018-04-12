@@ -55,7 +55,7 @@ proc sql noprint;
     where today() between StartDate and EndDate;
 quit;
 
-%put There are &n_sessions to process;
+%put There are &n_sessions sessions to process;
 
 /* Abort if no sessions to process */
 %macro abort_if_no_sessions;
