@@ -1,3 +1,8 @@
+
+/* 
+Tom Benton
+April 2018
+*/
 %macro process_linked_sets;
     %do linkrow = 1 %to &nsets;
 
@@ -7,8 +12,9 @@
 
         %put Running linkset loop for link &currlink;
 
-
-        /**Main work of creating ISAWGs is here;*/
+        /*
+        Main work of creating ISAWGs is here
+        */
         data marks3;
             set marks2;
             where linkset = &currlink;
@@ -32,16 +38,20 @@
                 linkset = &currlink;
         run;
 
-        /* Write compswithisawg dataset to ISP warehouse research.ISAWG */
+        /* 
+        Write compswithisawg dataset to ISP warehouse research.ISAWG 
+        */
 
-/* First delete exisiting records */
-    proc sql;
-        delete from db_adhoc.ISAWG_temp
-            where sessionID = &SessionID and SessionPartitionKey = &spk;
-            quit;
+        /* 
+        First delete exisiting records 
+        */
+        proc sql;
+            delete from db_adhoc.ISAWG_temp
+                where sessionID = &SessionID and SessionPartitionKey = &spk;
+        quit;
 
-    proc sql;
-    insert into db_adhoc.ISAWG_temp (SessionPartitionKey,
+        proc sql;
+            insert into db_adhoc.ISAWG_temp (SessionPartitionKey,
                 SessionID,
                 UCINumber, 
                 CandidateNumber,
@@ -55,7 +65,7 @@
                 eisawg,
                 LinkSet,
                 isawg_run_time)
-        select 
+            select 
                 SessionPartitionKey,
                 SessionID,
                 UCINumber, 
@@ -70,10 +80,9 @@
                 eisawg,
                 LinkSet,
                 isawg_run_time
-        from work.AllIsawgs
-    ;
-quit;
-
+            from work.AllIsawgs
+            ;
+        quit;
 
     %end;
 %mend process_linked_sets;
