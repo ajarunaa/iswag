@@ -245,7 +245,7 @@ April 2018
     /*
     Check correlation between internal and external isawg
     */
-    proc corr data = work.&eisawgf;
+    proc corr noprint data = work.&eisawgf;
         var isawg Eisawg;
     run;
 
