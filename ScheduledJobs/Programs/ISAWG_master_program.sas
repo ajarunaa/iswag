@@ -1,24 +1,28 @@
 /**
 
-New approach to ISAWG calculation:
-**1) Get components within a session and spk;
+Master program to calculate the ISAWG for multiple sessions.
 
-**2) Find linked sets (increase minimum size for inclusion from 10 to 20 - just for speed);
+Implemented in April 2018, following new requirements to calculate the ISAWG for linked sets of components.
 
-**3) Loop through linked sets that have more than one component...
-**4) Use analytical kelly method to get starting values for alpha parameters;
+Code written by Tom Benton and adapted by Nicole Klir to run as a scheduled job.
 
-**5) Use iterative method to get ISAWG;
-**6) Save;
 
-Tom Benton 
-April 2018
 
-****
+The new approach to the ISAWG calculation is as follows:
 
-Update to run as a scheduled job
-Nicole Klir
-April 2018
+1) Get components within a session and spk (%process_sessions)
+
+2) Find linked sets (increase minimum size for inclusion from 10 to 20 - just for speed)(%find_linked_sets)
+
+3) Loop through linked sets that have more than one component (%process_linked_sets)
+
+4) Use the analytical Kelly method to get starting values for alpha parameters (%calculate_starting_parameters)
+
+5) Use iterative method to get ISAWG (%calculate_isawg)
+
+6) Save data to the warehouse (%process_sessions)
+
+
 */
 
 /* Define libnames */
@@ -29,17 +33,19 @@ libname db_sd meta library = "ISPWarehouse_StaticData";
 libname db_rs meta library = "ISPWarehouse_Research";
 libname db_adhoc meta library = "ISPWarehouse_Adhoc";
 
+
+/* set up path to find the data and macros*/
 %let datapath = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\;
 LIBNAME refdata "&datapath.\Data\";
 
-/* set up path to find the macros */
 %let filepath = E:\SASDATA\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\Code;
 FILENAME funs "&filepath.";
 
-%include funs (Kelly_macro);
-%include funs (Connected_components_macros);
-%include funs (ISAWG_macro);
 %include funs (macro_process_sessions);
+%include funs (macro_find_linked_sets);
+%include funs (macro_process_linked_sets);
+%include funs (macro_calculate_starting_parameters);
+%include funs (macro_calculate_isawg);
 
 
 
@@ -52,7 +58,6 @@ quit;
 %put There are &n_sessions to process;
 
 /* Abort if no sessions to process */
-
 %macro abort_if_no_sessions;
     %if &n_sessions = 0 %then
         %do;
@@ -62,7 +67,7 @@ quit;
 %mend;
 %abort_if_no_sessions;
 
-
+/* get the sessions and sessionpartitionkeys into a series of macro variables to iterate through */
 %let n_sessions = &n_sessions;
 
 proc sql noprint;
