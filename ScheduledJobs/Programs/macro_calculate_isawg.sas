@@ -252,7 +252,7 @@ April 2018
     /*
     Save a file of isawgs and check this has the correct mean and SD 
     */
-    proc means data = work.&eisawgf noprint nway;
+    proc means noprint data = work.&eisawgf noprint nway;
         class UCINumber;
         var isawg;
         output 
@@ -261,9 +261,9 @@ April 2018
             n = ncomp;
     run;
 
-    proc means data = work.&isawgfile;
-        var isawg;
-    run;
+/*    proc means noprint data = work.&isawgfile;*/
+/*        var isawg;*/
+/*    run;*/
 
     /*
     Check alpha and betas reflect correct regression parameters 
@@ -273,7 +273,7 @@ April 2018
         predictions = alpha + beta * isawg;
     run;
 
-    proc reg data = work.&eisawgf;
+    proc reg noprint data = work.&eisawgf;
         model UnscaledMarks = predictions;
     run;
 
@@ -291,5 +291,9 @@ April 2018
     proc sort data = work.&eisawgf out = work.&eisawgf;
         by UCINumber SessionAssessmentComponentID;
     run;
+
+    proc datasets nolist;
+        delete meanab comps comps1 comps2 converge mab ssq;
+    quit; 
 
 %mend calculate_isawg;

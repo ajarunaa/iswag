@@ -208,4 +208,8 @@ data &outset;
   merge tempstats temprats;
 run;
 
+proc datasets nolist;
+    delete tempinitial tempentsperperson tempsubs aandd temprats tempstats;
+quit;
+
 %mend calculate_starting_parameters;

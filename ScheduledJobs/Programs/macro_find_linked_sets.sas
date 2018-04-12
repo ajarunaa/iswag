@@ -83,10 +83,14 @@ variables:
 
         proc sql noprint;
             create table links as
-                select     a.sacid1,b.sessionassessmentcomponentid, count(b.id2) as nlink, 1 as linkind
-                    from (select sessionassessmentcomponentid as sacid1, ucinumber as id1 from set1) a,
-                        (select sessionassessmentcomponentid, ucinumber as id2 from set2) b
-                            where a.id1=b.id2
+                select  a.sacid1, 
+                        b.sessionassessmentcomponentid, 
+                        count(b.id2) as nlink, 1 as linkind
+                    from (select sessionassessmentcomponentid as sacid1, 
+                                 ucinumber as id1 from set1) a,
+                        (select sessionassessmentcomponentid, 
+                                ucinumber as id2 from set2) b
+                            where a.id1 = b.id2
                                 group by a.sacid1, b.sessionassessmentcomponentid;
         quit;
 
@@ -94,7 +98,7 @@ variables:
             create table links2 as
                 select unique SessionAssessmentComponentID, linkind from 
                 (select SessionAssessmentComponentID,linkind from existing union
-                (select SessionAssessmentComponentID,linkind from links where nlink>=&minlinkn)
+                (select SessionAssessmentComponentID,linkind from links where nlink >= &minlinkn)
                     );
         quit;
 
@@ -141,6 +145,10 @@ variables:
     data &outset2;
         set set2;
     run;
+
+    proc datasets nolist;
+        delete set1 set2 tempsacfreq newset1 newset2 existing links1 newlinks newsets
+    quit;
 
 %mend find_extended_links;
 
@@ -218,8 +226,9 @@ either directly or indirectly linked
 
     /*
     If everything is not linked then go in search of more sets
-        */
+    */
     %get_obs(RemainingCompData);
+
     %put Number of observations amongst remaining observations is &nobs;
 
     %DO %WHILE (&nobs > 0);
@@ -236,4 +245,9 @@ either directly or indirectly linked
         %get_obs(RemainingCompData);
         %put Number of observations amongst remaining observations is &nobs;
     %END;
+
+    proc datasets nolist;
+        delete tempcomps linkedlist;
+    quit;
+
 %mend find_linked_sets;

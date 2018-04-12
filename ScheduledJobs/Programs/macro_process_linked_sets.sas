@@ -84,5 +84,9 @@ April 2018
             ;
         quit;
 
+        proc datasets nolist;   
+            delete kellyres startpars compswithisawg pupisawgs;
+        quit;
+
     %end;
 %mend process_linked_sets;

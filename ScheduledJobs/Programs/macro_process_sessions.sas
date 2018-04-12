@@ -159,5 +159,8 @@ Macro to calculate the ISAWG for multiple sessions
         run;
 
         %process_linked_sets;
+
+        proc datasets nolist;
+            delete sacs marks marks2 alllinksets1 linksacfreqs keeplinks keepsacs;
     %end;
 %mend process_sessions;
