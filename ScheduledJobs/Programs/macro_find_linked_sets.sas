@@ -1,20 +1,13 @@
-
-**Macros to look for links (i.e. common candidates) between assessment components in the ISAWG data;
-
-
 /*
-Can also find ALL components either directly or indirectly connected to a given components;
-or find subgroups of components that are all interconnected together;
-
-Macro to find direct connections with an individual SACID (sacnum is just the order of the SACID in the data);
-compdata is a dataset of SessionAssessmentComponentIDs and UCInumbers;
-sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within compdata;
+Macros to look for links (i.e. common candidates) between assessment components 
+in the ISAWG data.
 */
 
-
-
-**Macro to get number of observations in a data set (used inside the next method);
-**Creates the macro variables "nobs" which is the number of cases in the data set given as the input;
+/*
+Macro to get the number of observations in a data set (used inside the next method)
+Creates the macro variables "nobs", which is the number of cases in the data set 
+given as the input
+*/
 %macro get_obs(ds);
     %global dset nvars nobs;
     %let dset = &ds;
@@ -29,18 +22,22 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
     %else %put open for data set &dset failed - %sysfunc(sysmsg());
 %mend get_obs;
 
-**Macro to find everything linked either directly or indirectly to a given sac within a data set;
+/*
+Macro to find everything linked either directly or indirectly to a given sac within a data set
 
-**Works by finding all directly linked components, then adding all (remaining) components linked to those already linked, 
-**...and so on until convergence;
+Works by finding all directly linked components, then adding all (remaining) components linked to those already linked, 
+...and so on until convergence
 
-**variables:
-- minlinkn - The number of candidates in common in order to call two components "linked"
-- compsdata - Something similar to CandidateComponment results containing 
-           SessionAssessmentComponentIDs and UciNumbers
-- sacnum - Integer saying which largest SAC we'll start with - e.g. 1 means taking the largest SACID in the data
-- outlist1 - Where to save the list of SACIDs that are all linked together
-- outset2 - Where to save the remnant of compsdata consisting only of unlinked components;
+variables:
+@minlinkn   The number of candidates in common in order to call two components "linked"
+          (&CommonCandidates)
+@compsdata  Something similar to CandidateComponment results containing 
+          SessionAssessmentComponentIDs and UCINumbers
+@sacnum     Integer saying which largest SAC we'll start with 
+          e.g. 1 means taking the largest SACID in the data
+@outlist1   Where to save the list of SACIDs that are all linked together
+@outset2    Where to save the remnant of compsdata consisting only of unlinked components
+*/
 %macro find_extended_links(minlinkn, compsdata, sacnum, outlist1, outset2);
 
     proc freq noprint data = &compsdata noprint;
@@ -71,13 +68,11 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
         where sessionassessmentcomponentid ne &currsac;
     run;
 
-   
     %let size1 = 1;
     %let newsize1 = 2;
 
     %DO %WHILE (&size1 < &newsize1);
 
-      
         proc sql noprint;
             create table existing 
                 as select unique sessionassessmentcomponentid, 1 as linkind from set1;
@@ -107,7 +102,6 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
                         on &compsdata..sessionassessmentcomponentid=links2.sessionassessmentcomponentid;
         quit;
 
-       
         data newset1;
             set newsets;
             where linkind = 1;
@@ -128,7 +122,6 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
         %let newsize1 = &nobs;
         %put Number of observations in new set 1 is &newsize1;
 
-        
         data set1;
             set newset1;
         run;
@@ -137,7 +130,6 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
             set newset2;
         run;
 
-        
     %END;
 
     proc freq data=set1 noprint;
@@ -149,14 +141,18 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
 
 %mend find_extended_links;
 
-
-***Running through all components in a data set to get a comprehensive grouping of components;
-***Components will only be part of the same group (the "linkset") if they are either directly or indirectly linked;
+/*
+Running through all components in a data set to get a comprehensive grouping of components
+Components will only be part of the same group (the "linkset") if they are 
+either directly or indirectly linked
+*/
 %macro find_linked_sets(allcompdata, minlinkn, outdata);
     %let setnum = 1;
 
-    /**First remove all components with less than minlinkn observations;
-    **Each of these components will be in their own set;*/
+    /*
+    First remove all components with less than minlinkn observations;
+    Each of these components will be in their own set
+    */
     proc freq data = &allcompdata noprint;
         table SessionAssessmentComponentID / out = &outdata (drop = Percent);
     run;
@@ -168,7 +164,9 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
 
     %get_obs(&outdata);
 
-    /**If at least one component has been removed;*/
+    /*
+    If at least one component has been removed
+        */
     %if (&nobs > 0) %then
         %do;
 
@@ -178,7 +176,9 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
                 drop count;
             run;
 
-            /**Make a macro list of these sacids which can be removed before we even start;*/
+            /*
+             Make a macro list of these sacids which can be removed before we even start
+            */
             proc sql noprint;
                 select sessionassessmentcomponentid into :removesacs separated by ',' from &outdata;
             quit;
@@ -199,7 +199,9 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
 
         %end;
 
-  /**If not;*/
+    /*
+    If not
+        */
     %if (&nobs = 0) %then
         %do;
             %find_extended_links(&minlinkn, &allcompdata, 1, LinkedList, RemainingCompData);
@@ -211,7 +213,9 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
 
         %end;
 
-    /**If everything is not linked then go in search of more sets;*/
+    /*
+    If everything is not linked then go in search of more sets
+        */
     %get_obs(RemainingCompData);
     %put Number of observations amongst remaining observations is &nobs;
 
@@ -228,6 +232,5 @@ sacfreqdata is a list of the frequency of SessionAssessmentComponentIDs within c
 
         %get_obs(RemainingCompData);
         %put Number of observations amongst remaining observations is &nobs;
-
     %END;
 %mend find_linked_sets;
