@@ -1,18 +1,26 @@
 
-**macro variables;
-**scoredat - data set with all the scores (grades, standardised scores, marks or whatever is being Kellied);
-**assessid - Identifier for the assessment. Can be numeric (e.g. SessionAssessmentComponentID) or a string (e.g. Assessment code);
-**   - Note that everything with the same assessid will be treated as if it is the same;
-**personid - The person identifier (e.g. UciNumber);
-**scorevar - the variable containing the scores we will work with;
-**outset - Data set where output will be stored;
+/*
+macro variables:
+@scoredat - Data set with all the scores 
+            (grades, standardised scores, marks or whatever is being Kellied)
+@assessid - Identifier for the assessment. Can be numeric (e.g. SessionAssessmentComponentID) 
+            or a string (e.g. Assessment code).
+            Note that everything with the same assessid will be treated as if it is the same
+@personid - The person identifier (e.g. UciNumber)
+@scorevar - The variable containing the scores we will work with
+@outset -   Data set where output will be stored
+*/
 
-/* Tom Benton
-April 2018*/
+/* 
+Tom Benton
+April 2018
+*/
 
 %macro calculate_starting_parameters(scoredat, assessid, personid, scorevar, outset);
 
-/**RENAME SOME VARIABLES TO MATCH ORIGINAL SQA CODE;*/
+/*
+RENAME SOME VARIABLES TO MATCH ORIGINAL SQA CODE
+*/
 data tempinitial; 
     set &scoredat;
     keep &personid &assessid &scorevar;
@@ -21,7 +29,9 @@ run;
 
 proc sort data = tempinitial; by &personid; run;
 
-/**Count maximum number of entries by any candidate;*/
+/*
+Count maximum number of entries by any candidate
+*/
 proc freq noprint data = tempinitial noprint;
     table &personid/out = tempentsperperson;
 run;
@@ -33,7 +43,9 @@ quit;
 
 %put The maximum number of entries by any single person was &maxents;
 
-/*TOM BRAMLEY CODE BELOW (MOSTLY UNTOUCHED BY ME)*/
+/*
+TOM BRAMLEY CODE BELOW (MOSTLY UNTOUCHED BY ME)
+*/
 
 proc freq noprint data = tempinitial;
   table &assessid / out = work.tempsubs (drop = count percent) noprint;
@@ -149,7 +161,9 @@ data work.tempstats (keep = &assessid pres comp)
 
   run;
 
-  /*now the proc iml which solves the linear equations */
+  /*
+  Now the proc iml which solves the linear equations 
+  */
 
   proc iml;
     reset log;
@@ -186,7 +200,9 @@ data work.tempstats (keep = &assessid pres comp)
 
  quit;
 
-/*   merge the tempstats and temprats datasets  */
+/*
+ Merge the tempstats and temprats datasets  
+ */
 
 data &outset;
   merge tempstats temprats;
