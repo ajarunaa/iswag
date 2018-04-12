@@ -1,17 +1,26 @@
-**FIDDLE WITH THE CONVERGENCE CRITERIA...;
+/*
+Macro to initialise and iterate through alternating regressions for a given 
+data set of component scores. 
+This datsset must contain UnscaledMarks, SessionAssessmentComponentID (qualid), UCINumber (pupilid)
+
+Inputs to macro are: 
+@dset        The initial data set to work on
+@isawgfile  Where to save the file of pupil ISAWGs,
+@coeffile   Where to save the file of parameter estimates
+@eisawgf    Where to save the file including external isawgs
 
 
-/**Macro to initialise and iterate through alternating regressions for a given data set of component scores
-**This datsset must contain UnscaledMarks, SessionAssessmentComponentID (qualid), UCINumber (pupilid)
-**inputs to macro are 
-    the initial data set to work on, 
-    where to save the file of pupil ISAWGs,
-    where to save the file of parameter estimates
-    and where to save the file including external isawgs */
+*/
+
+/* 
+Tom Benton
+April 2018
+*/
 %macro calculate_isawg (dset, isawgfile, coeffile, eisawgf);
-
-    /* STANDARDISE UNSCALED MARKS SO ALTERNATING REGRESSION WILL NOT GIVE MORE WEIGHT TO 
-    COMPONENTS WITH BIGGER SDS */
+    /* 
+    STANDARDISE UNSCALED MARKS SO ALTERNATING REGRESSION WILL NOT GIVE MORE WEIGHT TO 
+    COMPONENTS WITH BIGGER SDS 
+    */
     proc sql noprint;
         create table comps as
             select *,
@@ -23,13 +32,17 @@
                     order by SessionAssessmentComponentID;
     quit;
 
-   /* Standardise the marks */
+    /* 
+    Standardise the marks 
+    */
     data work.comps;
         set comps;
         UnscaledMarks = (UnscaledMarks - rawmean) / rawsd;
     run;
 
-   /* Merge in starting parameters */
+    /* 
+    Merge in starting parameters 
+    */
     data work.comps;
         merge work.comps (in = a) work.startpars (in = b);
         by SessionAssessmentComponentID;
@@ -37,7 +50,9 @@
         if a and b;
     run;
 
-    /* Set up convergence criteria data set */
+    /* 
+    Set up convergence criteria data set 
+    */
     data work.converge;
         iters = 0;
         R2chg = 1;
@@ -53,8 +68,10 @@
 
     %DO %WHILE (&stop < 1);
 
-        /***REGRESSION 1 FOR EACH PUPIL AND SET ABILITIES TO EQUAL REGRESSION COEFFICIENTS 
-        Regression in SQL */
+        /*
+        REGRESSION 1 FOR EACH PUPIL AND SET ABILITIES TO EQUAL REGRESSION COEFFICIENTS 
+        Regression in SQL 
+        */
         proc sql noprint;
             create table comps1 as 
                 select a.*, ((bybar - babar) / bbbar) as isawg
@@ -70,8 +87,10 @@
                     order by SessionAssessmentComponentID;
         quit;
 
-       /***REGRESSION 2 FOR EACH SessionAssessmentComponentID AND SET LOADINGS TO EQUAL REGRESSION COEFFICIENTS;
-        **Regression in SQL */
+        /*
+         REGRESSION 2 FOR EACH SessionAssessmentComponentID 
+         AND SET LOADINGS TO EQUAL REGRESSION COEFFICIENTS
+         Regression in SQL */
         proc sql noprint;
             create table work.comps2 as 
                 select a.*, 
@@ -80,8 +99,8 @@
                 from 
                     (
                 select UCINumber, 
-                        CandidateNumber,
-                        CentreNumber,
+                    CandidateNumber,
+                    CentreNumber,
                     SessionAssessmentComponentID, 
                     UnscaledMarks, 
                     isawg, 
@@ -95,7 +114,9 @@
                         order by UCINumber;
         quit;
 
-        /**Reinitialise */
+        /*
+        Reinitialise 
+        */
         data work.comps;
             set work.comps2;
             resid2 = (UnscaledMarks - alpha - beta * isawg) ** 2;
@@ -107,7 +128,9 @@
             output out = ssq(drop = _type_ _freq_) sum = ssq;
         run;
 
-        /*current convergence if ssq reduces by less than 0.01% or if already done 200 iterations */
+        /*
+        Current convergence if ssq reduces by less than 0.01% or if already done 200 iterations 
+        */
         data work.converge;
             merge work.converge work.ssq;
             iters = iters + 1;
@@ -115,10 +138,14 @@
             if iters > 1 then
                 R2chg = (last - ssq) / last;
             last = ssq;
-            /*original*/*stop = 0 + (R2chg < 0.0001);
-            /*fairly strict */stop = 0 + (R2chg < 0.00001);
-            /*strict*/*stop = 0 + (R2chg < 0.0000005);
 
+            /*original*/
+            *stop = 0 + (R2chg < 0.0001);
+            /*fairly strict */
+            stop = 0 + (R2chg < 0.00001);
+
+            /*strict*/
+            *stop = 0 + (R2chg < 0.0000005);
             if iters >= 2000 then
                 stop = 1;
             drop ssq;
@@ -130,7 +157,9 @@
 
     %END;
 
-    /**Update ISAWG one final time and store things needed to calculate external ISAWG */
+    /*
+    Update ISAWG one final time and store things needed to calculate external ISAWG 
+    */
     proc sql noprint;
         create table work.&eisawgf as 
             select a.*, 
@@ -153,11 +182,15 @@
                     order by SessionAssessmentComponentID;
     quit;
 
-    /*calculate external isawgs */
+    /*
+    Calculate external isawgs 
+    */
     data work.&eisawgf;
         set work.&eisawgf;
 
-        /*calculate bits contributing to external isawg */
+        /*
+        Calculate bits contributing to external isawg 
+        */
         if ncomps > 1 then
             bybarA = (ncomps * bybar - UnscaledMarks * beta) / (ncomps - 1);
 
@@ -172,7 +205,9 @@
             Eisawg = ((bybarA - babarA) / bbbarA);
     run;
 
-    /**Standardise isawgs and adjust component parameters (and external isagws) accordingly */
+    /*
+    Standardise isawgs and adjust component parameters (and external isagws) accordingly 
+    */
     proc means data = work.&eisawgf noprint nway;
         class UCINumber;
         var isawg;
@@ -207,12 +242,16 @@
         beta = beta * &sdab;
     run;
 
-    /**Check correlation between internal and external isawg */
+    /*
+    Check correlation between internal and external isawg
+    */
     proc corr data = work.&eisawgf;
         var isawg Eisawg;
     run;
 
-    /**save a file of isawgs and check this has the correct mean and SD */
+    /*
+    Save a file of isawgs and check this has the correct mean and SD 
+    */
     proc means data = work.&eisawgf noprint nway;
         class UCINumber;
         var isawg;
@@ -226,7 +265,9 @@
         var isawg;
     run;
 
-   /* **Check alpha and betas reflect correct regression parameters */
+    /*
+    Check alpha and betas reflect correct regression parameters 
+    */
     data work.&eisawgf;
         set work.&eisawgf;
         predictions = alpha + beta * isawg;
@@ -236,22 +277,15 @@
         model UnscaledMarks = predictions;
     run;
 
-    /**coefficients may not be exactly 0 and 1 as the isawg is the last thing that was updated rather than alpha and beta
-    **should be (very) close however
-    ***display the beta and m coefficients */
-/*    proc sort data = work.&eisawgf(keep = SessionAssessmentComponentID alpha beta) out = work.&coeffile nodupkey;*/
-/*        by SessionAssessmentComponentID;*/
-/*    run;*/
-/**/
-/*    proc print data = work.&coeffile;*/
-/*        var SessionAssessmentComponentID alpha beta;*/
-/*    run;*/
-
+    /*
+    Coefficients may not be exactly 0 and 1 as the isawg is the last thing that was updated 
+    rather than alpha and beta. Should be (very) close however.
+    */
     data work.&eisawgf (keep =  SessionPartitionKey SessionID UCINumber CandidateNumber CentreNumber SessionAssessmentComponentID UsedMarks alpha beta isawg ncomps eisawg isawg_run_time);
         set work.&eisawgf (rename = (UnscaledMarks = UsedMarks));
         isawg_run_time = datetime();
         SessionPartitionKey = &spk;
-        SessionID = &sessionid;     
+        SessionID = &sessionid;
     run;
 
     proc sort data = work.&eisawgf out = work.&eisawgf;
