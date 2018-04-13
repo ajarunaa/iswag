@@ -60,12 +60,15 @@ Macro to calculate the ISAWG for multiple sessions
         2) Find the linkedsets (linked by &CommonCandidates common candidates)
         */
 
-        /*proc sql noprint;*/
-        /*    select CommonCandidates into :CommonCandidates trimmed from refdata.included_sessions*/
-        /*    where SessionID = &SessionID;*/
-        /*quit;*/
-        %let CommonCandidates = 20;
-        %put Running the find_linked_sets macro;
+	%let CommonCandidates = .;
+
+        proc sql noprint;
+            select CommonCandidates into :CommonCandidates trimmed from refdata.included_sessions
+            where SessionID = &SessionID;
+        quit;
+
+        
+        %put Running the find_linked_sets macro using &CommonCandidates common candidates;
 
         %find_linked_sets(marks, &CommonCandidates, AllLinkSets1);
 
