@@ -46,41 +46,42 @@ April 2018
         First delete exisiting records 
         */
         proc sql;
-            delete from db_adhoc.ISAWG_temp
+            delete from db_rs.ISAWG
                 where sessionID = &SessionID 
                     and SessionPartitionKey = &spk
                     and linkset = &currlink;
         quit;
 
         proc sql;
-            insert into db_adhoc.ISAWG_temp (SessionPartitionKey,
+            insert into db_rs.ISAWG (
+                SessionPartitionKey,
                 SessionID,
                 UCINumber, 
+                CentreNumber,               
                 CandidateNumber,
-                CentreNumber,
                 SessionAssessmentComponentID,
+                LinkSet,
                 UsedMarks,
                 alpha,
                 beta,
                 isawg,
                 ncomps,
                 eisawg,
-                LinkSet,
                 isawg_run_time)
             select 
                 SessionPartitionKey,
                 SessionID,
                 UCINumber, 
-                CandidateNumber,
                 CentreNumber,
+                CandidateNumber,
                 SessionAssessmentComponentID,
+                LinkSet,               
                 UsedMarks,
                 alpha,
                 beta,
                 isawg,
                 ncomps,
                 eisawg,
-                LinkSet,
                 isawg_run_time
             from work.allisawgs_&SessionID
             ;
