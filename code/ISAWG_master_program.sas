@@ -31,7 +31,6 @@ libname db_s  meta library = "ISPWarehouse_Session";
 libname db_qp meta library = "ISPWarehouse_QuestionPapers";
 libname db_sd meta library = "ISPWarehouse_StaticData";
 libname db_rs meta library = "ISPWarehouse_Research";
-libname db_adhoc meta library = "ISPWarehouse_Adhoc";
 
 
 /* set up path to find the data and macros*/
