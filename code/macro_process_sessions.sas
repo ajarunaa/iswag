@@ -1,0 +1,166 @@
+﻿/*
+Macro to calculate the ISAWG for multiple sessions 
+*/
+%macro process_sessions;
+    %do n_sessions = 1 %to &n_sessions;
+        %let SessionID = &&SessionID&n_sessions;
+        %let Spk = &&Spk&n_sessions;
+        %put Running for session &n_sessions SessionID &SessionID and SessionPartitionKey &spk;
+
+        /*
+        1) Get component data 
+
+        Just get SessionAssessmentComponentID, UCINumber and UnscaledMarks for relevant components 
+        */
+
+        /* 
+        Get SessionAssessmentComponentIDs for the session of interest
+        */
+        proc sql NOPRINT;
+            CREATE TABLE work.sacs AS
+                SELECT SessionAssessmentComponentID,
+                    AssessmentComponentID
+                FROM db_s.SessionAssessmentComponents 
+                    WHERE SessionPartitionKey = &spk
+                        AND sessionid = &sessionID
+                    ORDER BY SessionAssessmentComponentID;
+        quit;
+
+        /* 
+        Put SessionAssessmentComponentIDs into a macro variable 
+        */
+        %let SACList = .;
+
+        proc sql NOPRINT;
+            SELECT DISTINCT SessionAssessmentComponentID 
+                INTO :SACList separated by " "
+                    FROM work.sacs
+            ;
+        quit;
+
+        %put Running SessionAssessmentComponentIDs (&SACList);
+
+        PROC SQL NOPRINT;
+            CREATE TABLE work.marks AS  
+                SELECT DISTINCT SessionAssessmentComponentID, 
+                    UCINumber,
+                    CandidateNumber,
+                    CentreNumber, 
+                    UnscaledMarks
+                FROM db_ca.CandidateComponentResults 
+                    WHERE SessionPartitionKey = &spk 
+                        AND UnscaledMarks ne .
+                        AND SessionAssessmentComponentID 
+                        IN (&SACList)
+                    ORDER BY SessionAssessmentComponentID
+            ;
+        quit;
+
+        /*
+        2) Find the linkedsets (linked by &CommonCandidates common candidates)
+        */
+
+        /*proc sql noprint;*/
+        /*    select CommonCandidates into :CommonCandidates trimmed from refdata.included_sessions*/
+        /*    where SessionID = &SessionID;*/
+        /*quit;*/
+        %let CommonCandidates = 20;
+        %put Running the find_linked_sets macro;
+
+        %find_linked_sets(marks, &CommonCandidates, AllLinkSets1);
+
+        proc freq data = alllinksets1 noprint;
+            table Linkset / out = linksacfreqs;
+        run;
+
+        /*
+        Get list of components we're actually interested in including:
+        - only keep SACIDs with at least 20 people
+        - only keep SACIDs within linked sets consisting of multiple assessments
+        */
+        proc sql noprint;
+            create table keepsacs as
+                select alllinksets1.SessionAssessmentComponentID, alllinksets1.linkset
+                    from alllinksets1, linksacfreqs
+                        where alllinksets1.linkset = linksacfreqs.linkset
+                            and alllinksets1.linkset > 0 
+                            and linksacfreqs.count > 1;
+        quit;
+
+        data keeplinks;
+            set linksacfreqs;
+            where linkset > 0 and count > 1;
+        run;
+
+        /*
+        Count number of linked sets we need to work through
+        */
+        proc sql noprint;
+            select count(linkset) into :nsets trimmed from keeplinks;
+        quit;
+
+        %put There are &nsets linksets to work through;
+
+        /*
+        Update the markdata and standardise marks
+        Remove components with a standard deviation in scores of zero
+        */
+        proc sql noprint;
+            create table marks2 as
+                select marks.*, 
+                    keepsacs.linkset, 
+                    mean(marks.unscaledmarks) as mean1, 
+                    std(marks.unscaledmarks) as std1
+                from marks, keepsacs
+                    where marks.sessionassessmentcomponentid = keepsacs.sessionassessmentcomponentid
+                        group by marks.sessionassessmentcomponentid;
+        quit;
+
+        data marks2;
+            set marks2;
+            where std1 > 0;
+            unscaledmarks = (unscaledmarks - mean1) / std1;
+            drop mean1 std1;
+        run;
+
+        proc freq noprint data = marks2;
+            table linkset;
+        run;
+
+        /*
+        Initialise the ISAWG data variables
+        */
+        data allisawgs;
+            retain UciNumber CandidateNumber CentreNumber SessionAssessmentComponentID;
+            set marks2(obs = 1);
+            keep ucinumber CandidateNumber centrenumber SessionAssessmentComponentID;
+        run;
+
+        data allisawgs;
+            set allisawgs;
+            beta = 1;
+            alpha = 1;
+            ncomps = 1;
+            isawg = 1;
+            eisawg = 1;
+            isawg_run_time = 10000000;
+            SessionPartitionKey = &spk;
+            SessionID = &sessionid;
+
+            if beta < 0;
+        run;
+
+        /*
+        3-6) Loop through linked sets and produce ISAWGs
+        */
+        data keeplinks;
+            set keeplinks;
+            row = _N_;
+        run;
+
+        %process_linked_sets;
+
+        proc datasets nolist;
+            delete sacs marks marks2 alllinksets1 linksacfreqs keeplinks keepsacs allisawgs;
+    %end;
+%mend process_sessions;
