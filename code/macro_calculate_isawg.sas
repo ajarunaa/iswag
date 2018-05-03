@@ -67,9 +67,11 @@ April 2018
     Get the convergence criteria from refdata
     */
     proc sql noprint;
-        select iterations, ConvergenceCriterion into :iterations, :convergenceciterion
+        select iterations, ConvergenceCriterion into :iterations, :convergencecriterion
         from refdata.included_sessions where SessionID = &SessionID;
     quit;
+
+   
 
     proc sql noprint;
         select stop into :stop from converge;
