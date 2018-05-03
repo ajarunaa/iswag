@@ -1,3 +1,8 @@
+InstantSummaryOfAchievement 2.0.0 (3 May 2018)
+===============================================
+
+* Service now uses the Kelly method to generate the starting parameters. ISAWG is only calculated for components which have a minimum number of candiates in linked sets. The number of candidates required in a linked set and the convergence criteria are configurable on a by-session basis (#10)
+
 InstantSummaryOfAchievement 1.3.0 (12 May 2017)
 ===============================================
 
