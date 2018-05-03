@@ -16,6 +16,7 @@ Inputs to macro are:
 Tom Benton
 April 2018
 */
+
 %macro calculate_isawg (dset, isawgfile, coeffile, eisawgf);
     /* 
     STANDARDISE UNSCALED MARKS SO ALTERNATING REGRESSION WILL NOT GIVE MORE WEIGHT TO 
@@ -61,6 +62,14 @@ April 2018
         if iters >= 200 then
             stop = 1;
     run;
+
+    /* 
+    Get the convergence criteria from refdata
+    */
+    proc sql noprint;
+        select iterations, ConvergenceCriterion into :iterations, :convergenceciterion
+        from refdata.included_sessions where SessionID = &SessionID;
+    quit;
 
     proc sql noprint;
         select stop into :stop from converge;
@@ -142,11 +151,11 @@ April 2018
             /*original*/
             *stop = 0 + (R2chg < 0.0001);
             /*fairly strict */
-            stop = 0 + (R2chg < 0.00001);
+            stop = 0 + (R2chg < &convergencecriterion);
 
             /*strict*/
             *stop = 0 + (R2chg < 0.0000005);
-            if iters >= 2000 then
+            if iters >= &iterations then
                 stop = 1;
             drop ssq;
         run;

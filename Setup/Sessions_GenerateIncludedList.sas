@@ -14,15 +14,19 @@ data refdata.included_Sessions;
             SessionPartitionKey 4. 
             Business_Stream $3. 
             CommonCandidates 4. 
+            Iterations 8.
+            ConvergenceCriterion 12.8
             StartDate date9. 
             EndDate date9.;
     input   @1 SessionID 5.
             @7 SessionPartitionKey 4.
             @12 Business_Stream  $3.
             @16 CommonCandidates 4.
-            @21 StartDate date9. 
-            @31 EndDate date9.;
+            @21 Iterations 8.
+            @30 ConvergenceCriterion 12.8
+            @43 StartDate date9. 
+            @53 EndDate date9.;
     cards;
-14204 1802 CIE 20   14MAR2018 06JUL2018
+14204 1802 CIE 20   2000     0.0001       14MAR2018 06JUL2018
 ;
 run;
