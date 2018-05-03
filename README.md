@@ -30,6 +30,7 @@ Reports\2015\TCB_5.10_GradeFreeSummariesOfAchievementv2.pdf)
 
 Creates a table `ISAWG` in `ISPWarehouse_Research` with the following columns:
 
+- *LinkSet* The set used to calculate the ISAWG
 - *ISAWG* Candidates score calculated from all components
 - *EISAWG* Candidates score calculated from all components except the
   one of interest
@@ -42,12 +43,12 @@ Creates a table `ISAWG` in `ISPWarehouse_Research` with the following columns:
   amongst the candidates that took the assessment)
 
 
+
 # Contents
 
-- `ScheduledJobs` contains the code and Enterprise Guide project file
-  for the deployed SAS service.
-- `Setup` contains an Enterprise Guide project used to configure the
-  service
-- `utilities` miscellaneous scripts related to ISAWG.  Includes some
+- `code` contains the a series of SAS files. These coontain the code for the ISAWG master program and the macros required by the deployed SAS service.
+- `setup` contains a SAS script used to configure the service
+- `utilities` contains miscellaneous scripts related to ISAWG.  Includes some
   tests to ensure that ISAWG is being calculated correctly and a macro
   to calculate a custom externalised ISAWG.
+- The main folder contains CHANGELOG and README files, as well as a Python script which can be used to delpoy the service to either of the DEV, UAT or PRD servers.
