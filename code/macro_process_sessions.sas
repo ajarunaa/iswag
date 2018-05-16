@@ -40,34 +40,32 @@ Macro to calculate the ISAWG for multiple sessions
 
         %put Running SessionAssessmentComponentIDs (&SACList);
 
-        PROC SQL NOPRINT;
-            CREATE TABLE work.marks AS  
-                SELECT DISTINCT SessionAssessmentComponentID, 
-                    UCINumber,
-                    CandidateNumber,
-                    CentreNumber, 
-                    UnscaledMarks
-                FROM db_ca.CandidateComponentResults 
-                    WHERE SessionPartitionKey = &spk 
-                        AND UnscaledMarks ne .
-                        AND SessionAssessmentComponentID 
-                        IN (&SACList)
-                    ORDER BY SessionAssessmentComponentID
-            ;
-        quit;
+        PROC SQL;
+            CREATE TABLE WORK.marks AS 
+                SELECT DISTINCT t1.SessionAssessmentComponentID, 
+                    t1.UciNumber, 
+                    t1.CandidateNumber, 
+                    t1.CentreNumber, 
+                    t1.UnscaledMarks
+                FROM db_ca.CandidateComponentResults t1, db_s.SessionAssessmentComponents t2
+                    WHERE (t1.SessionPartitionKey = t2.SessionPartitionKey 
+                        AND t1.SessionAssessmentComponentID = t2.SessionAssessmentComponentID) 
+                        AND (t1.SessionPartitionKey = &spk 
+                        AND t1.UnscaledMarks NOT IS MISSING 
+                        AND t2.SessionID = &SessionID)
+                    ORDER BY t1.SessionAssessmentComponentID;
+        QUIT;
 
         /*
         2) Find the linkedsets (linked by &CommonCandidates common candidates)
         */
-
-	%let CommonCandidates = .;
+        %let CommonCandidates = .;
 
         proc sql noprint;
             select CommonCandidates into :CommonCandidates trimmed from refdata.included_sessions
-            where SessionID = &SessionID;
+                where SessionID = &SessionID;
         quit;
 
-        
         %put Running the find_linked_sets macro using &CommonCandidates common candidates;
 
         %find_linked_sets(marks, &CommonCandidates, AllLinkSets1);
