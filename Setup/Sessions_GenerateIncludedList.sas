@@ -28,5 +28,8 @@ data refdata.included_Sessions;
             @53 EndDate date9.;
     cards;
 14204 1802 CIE 20   2000     0.0001       14MAR2018 06JUL2018
+14284 1802 CIE 20   2000     0.0001       15MAY2018 22JUN2018
+3227  1801 OCR 20   2000     0.0001       15MAY2018 08OCT2018
+14244 1802 CIE 20   2000     0.0001       04JUN2018 22OCT2018
 ;
 run;
