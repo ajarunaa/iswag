@@ -17,18 +17,15 @@ LIBNAME refdata "&datapath.\Data\";
 %let filepath = E:\SASDATA\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\Code;
 FILENAME funs "&filepath.";
 
-/*%include funs (macro_process_sessions);*/
 %include funs (macro_find_linked_sets);
-/*%include funs (macro_process_linked_sets);*/
 %include funs (macro_calculate_starting_parameters);
-/*%include funs (macro_calculate_isawg);*/
+
 
 %let uts = E:\SASDATA\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\Utilities;
 FILENAME utils "&uts";
 
-%include utils (process_one_session);
-%include utils (macro_process_linked_sets_with_residual);
-%include utils (macro_calculate_isawg_with_residual);
+%include utils (macro_process_linked_sets_resid);
+%include utils (macro_calc_isawg_with_resid);
 
 %let SessionID = 3223;
 %let Spk = 1701;
