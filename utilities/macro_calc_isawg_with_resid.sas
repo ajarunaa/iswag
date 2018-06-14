@@ -61,7 +61,7 @@ April 2018
 
         if iters >= 200 then
             stop = 1;
-    run
+    run;
 
    
     proc sql noprint;
