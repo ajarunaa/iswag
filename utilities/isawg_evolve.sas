@@ -51,7 +51,7 @@ proc sql noprint;
     ;
 quit;
 
-* Combine them and sort by candidate and change;
+* Combine them and sort by candidate and date;
 data marks;
     set candidatecomponentresults_hist candidatecomponentresults;
     keep SessionAssessmentComponentID UciNumber CentreNumber CandidateNumber UnscaledMarks ETLLoadTimeLastUpdated;
@@ -60,6 +60,7 @@ proc sort data=marks;
     by SessionAssessmentComponentID UciNumber ETLLoadTimeLastUpdated;
 run;
 
+* Output only if a new mark, or the mark has changed;
 data marks_compare_prev;
     set marks;
     by SessionAssessmentComponentID UciNumber;
@@ -67,13 +68,13 @@ data marks_compare_prev;
     prevmark = lag(UnscaledMarks);
     if first.UciNumber then prevmark = .;
 run;
-
 data marks_nodup;
     set marks_compare_prev;
     by SessionAssessmentComponentID UciNumber;
     if first.UciNumber or UnscaledMarks ne prevmark then output;
 run;
 
+* Distinct time points (ETL loads) in the dataset;
 proc sql noprint;
     create table timepoints as
     select distinct ETLLoadTimeLastUpdated from marks_nodup;
