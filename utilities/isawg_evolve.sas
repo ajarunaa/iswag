@@ -94,15 +94,176 @@ proc sql noprint;
     select distinct ETLLoadTimeLastUpdated from marks_nodup;
 quit;
 
-* Data as at 1 Jul;
-%let asatdate = '01JUL2017:01:42:09.793'dt;
+%macro process_linked_sets_nodb(asatdate, outds);
+    /* Macro based on process_linked_sets but not writing to the database */
+    %do linkrow = 1 %to &nsets;
+        proc sql noprint;
+            select linkset into :currlink trimmed from keeplinks where row = &linkrow;
+        quit;
+
+        %put Running linkset loop for link &currlink;
+
+        /*
+        Main work of creating ISAWGs is here
+        */
+        data marks3;
+            set marks2;
+            where linkset = &currlink;
+        run;
+
+        %calculate_starting_parameters(marks3, sessionassessmentcomponentid, ucinumber, unscaledmarks, kellyres);
+
+        data work.startpars;
+            set kellyres;
+            alpha = -NR;
+            beta = 1;
+            keep SessionAssessmentComponentID alpha beta;
+        run;
+
+        %calculate_isawg(marks3, pupisawgs, saccoefs, CompsWithIsawg);
+
+        data allisawgs2;
+            set allisawgs CompsWithISAWG (in = b);
+
+            as_at_date = &asatdate;
+            format as_at_date datetime19.0;
+
+
+            if b then
+                linkset = &currlink;
+        run;
+
+        proc append data=allisawgs2 base=&outds;
+        run;
+
+
+        proc datasets nolist;   
+            delete kellyres startpars compswithisawg pupisawgs links: marks3;
+        quit;
+
+    %end;
+
+%mend;
+
+%macro calculate_isawg_as_at(marksds, asatdate, outds);
 
 proc sql noprint;
     create table dataasat as
-    select SessionAssessmentComponentID, UciNumber, UnscaledMarks, ETLLoadTimeLastUpdated
-    from marks_nodup2
+    select SessionAssessmentComponentID, UciNumber, CentreNumber, CandidateNumber,
+        UnscaledMarks, ETLLoadTimeLastUpdated
+    from &marksds
     where ETLLoadTimeLastUpdated <= &asatdate
     group by SessionAssessmentComponentID, UciNumber
     having ETLLoadTimeLastUpdated = max(ETLLoadTimeLastUpdated)
         /* The most recent record if there are more than one */;
 quit;
+
+
+       /*
+        2) Find the linkedsets (linked by &CommonCandidates common candidates)
+        */
+        %let CommonCandidates = .;
+
+        proc sql noprint;
+            select CommonCandidates into :CommonCandidates trimmed from refdata.included_sessions
+                where SessionID = &SessionID;
+        quit;
+
+        %put Running the find_linked_sets macro using &CommonCandidates common candidates;
+
+        %find_linked_sets(dataasat, &CommonCandidates, AllLinkSets1);
+
+        proc freq data = alllinksets1 noprint;
+            table Linkset / out = linksacfreqs;
+        run;
+        /*
+        Get list of components we're actually interested in including:
+        - only keep SACIDs with at least 20 people
+        - only keep SACIDs within linked sets consisting of multiple assessments
+        */
+        proc sql noprint;
+            create table keepsacs as
+                select alllinksets1.SessionAssessmentComponentID, alllinksets1.linkset
+                    from alllinksets1, linksacfreqs
+                        where alllinksets1.linkset = linksacfreqs.linkset
+                            and alllinksets1.linkset > 0 
+                            and linksacfreqs.count > 1;
+        quit;
+
+        data keeplinks;
+            set linksacfreqs;
+            where linkset > 0 and count > 1;
+        run;
+
+        /*
+        Count number of linked sets we need to work through
+        */
+        proc sql noprint;
+            select count(linkset) into :nsets trimmed from keeplinks;
+        quit;
+
+        %put There are &nsets linksets to work through;
+
+              /*
+        Update the markdata and standardise marks
+        Remove components with a standard deviation in scores of zero
+        */
+        proc sql noprint;
+            create table marks2 as
+                select marks.*, 
+                    keepsacs.linkset, 
+                    mean(marks.unscaledmarks) as mean1, 
+                    std(marks.unscaledmarks) as std1
+                from dataasat marks, keepsacs
+                    where marks.sessionassessmentcomponentid = keepsacs.sessionassessmentcomponentid
+                        group by marks.sessionassessmentcomponentid;
+        quit;
+
+        data marks2;
+            set marks2;
+            where std1 > 0;
+            unscaledmarks = (unscaledmarks - mean1) / std1;
+            drop mean1 std1;
+        run;
+
+        proc freq noprint data = marks2;
+            table linkset;
+        run;
+
+        /*
+        Initialise the ISAWG data variables
+        */
+        data allisawgs;
+            retain UciNumber CandidateNumber CentreNumber SessionAssessmentComponentID;
+            set marks2(obs = 1);
+            keep ucinumber CandidateNumber centrenumber SessionAssessmentComponentID;
+        run;
+
+        data allisawgs;
+            set allisawgs;
+            beta = 1;
+            alpha = 1;
+            ncomps = 1;
+            isawg = 1;
+            eisawg = 1;
+            isawg_run_time = 10000000;
+            SessionPartitionKey = &SessionPartitionKey;
+            SessionID = &sessionid;
+
+            if beta < 0;
+        run;
+
+        /*
+        3-6) Loop through linked sets and produce ISAWGs
+        */
+        data keeplinks;
+            set keeplinks;
+            row = _N_;
+        run;
+
+        %process_linked_sets_nodb(&asatdate, &outds);
+        proc datasets nolist;
+            delete sacs marks2 marks3 alllinksets1 linksacfreqs keeplinks keepsacs allisawgs dataasat;
+        quit;
+%mend;
+
