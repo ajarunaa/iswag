@@ -5,6 +5,20 @@
 libname db_ca meta library="ISPWarehouse_CandidateAssessment";
 libname db_s meta library="ISPWarehouse_Session";
 
+/* Read in ISAWG macros */
+%let filepath = E:\SASDATA\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\Code;
+FILENAME funs "&filepath.";
+
+%include funs (macro_process_sessions);
+%include funs (macro_find_linked_sets);
+%include funs (macro_process_linked_sets);
+%include funs (macro_calculate_starting_parameters);
+%include funs (macro_calculate_isawg);
+
+%let datapath = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\;
+LIBNAME refdata "&datapath.\Data\";
+
+
 * Get CandidateComponentResults for a whole session;
 proc sql noprint;
     create table CandidateComponentResults as
