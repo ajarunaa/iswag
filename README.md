@@ -46,9 +46,9 @@ Creates a table `ISAWG` in `ISPWarehouse_Research` with the following columns:
 
 # Contents
 
-- `code` contains the a series of SAS files. These coontain the code for the ISAWG master program and the macros required by the deployed SAS service.
+- `code` contains the a series of SAS files. These contain the code for the ISAWG master program and the macros required by the deployed SAS service.
 - `setup` contains a SAS script used to configure the service
 - `utilities` contains miscellaneous scripts related to ISAWG.  Includes some
   tests to ensure that ISAWG is being calculated correctly and a macro
   to calculate a custom externalised ISAWG.
-- The main folder contains CHANGELOG and README files, as well as a Python script which can be used to delpoy the service to either of the DEV, UAT or PRD servers.
+- The main folder contains CHANGELOG and README files, as well as a Python script which can be used to deploy the service to either of the DEV, UAT or PRD servers.
