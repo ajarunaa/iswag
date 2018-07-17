@@ -263,3 +263,10 @@ quit;
         quit;
 %mend;
 
+
+libname db_ad meta library="ISPWarehouse_Adhoc";
+
+/*
+%calculate_isawg_as_at(marks_nodup, '01JUN2017:00:00'dt, db_ad.ISAWG_over_time);
+%calculate_isawg_as_at(marks_nodup, '08JUN2017:00:00'dt, db_ad.ISAWG_over_time);
+*/
