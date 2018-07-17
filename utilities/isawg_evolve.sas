@@ -270,3 +270,35 @@ libname db_ad meta library="ISPWarehouse_Adhoc";
 %calculate_isawg_as_at(marks_nodup, '01JUN2017:00:00'dt, db_ad.ISAWG_over_time);
 %calculate_isawg_as_at(marks_nodup, '08JUN2017:00:00'dt, db_ad.ISAWG_over_time);
 */
+data timepoints2;
+set timepoints;
+if ETLLoadTimeLastUpdated >= '15MAY2017:00:00'dt and ETLLoadTimeLastUpdated <= '17AUG2017:01:39:32.027'dt;
+datestring = put(ETLLoadTimeLastUpdated, datetime19.0);
+wday=weekday(datepart(ETLLoadTimeLastUpdated));
+run;
+
+data timepoints2;
+set timepoints2;
+
+if wday = 3
+    /* Tuesdays*/
+or datepart(ETLLoadTimeLastUpdated) = '21JUN2017'd;
+    /* there was no run on 20 June */
+run;
+
+proc lua;
+submit;
+    local dsid = sas.open("work.timepoints2");
+    for row in sas.rows(dsid)
+    do
+        local datestring=row.datestring;
+        print('Processing for ', datestring)
+        sas.submit 
+        [[
+           %calculate_isawg_as_at(marks_nodup, @datestring@, db_ad.ISAWG_over_time);
+        ]]
+    end
+    sas.close(dsid)
+endsubmit;
+run;
+
