@@ -18,6 +18,8 @@ FILENAME funs "&filepath.";
 %let datapath = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\;
 LIBNAME refdata "&datapath.\Data\";
 
+%let Iterations = 2000;
+%let ConvergenceCriterion = 0.00010000;
 
 * Get CandidateComponentResults for a whole session;
 proc sql noprint;
@@ -162,13 +164,7 @@ quit;
        /*
         2) Find the linkedsets (linked by &CommonCandidates common candidates)
         */
-        %let CommonCandidates = .;
-
-        proc sql noprint;
-            select CommonCandidates into :CommonCandidates trimmed from refdata.included_sessions
-                where SessionID = &SessionID;
-        quit;
-
+        %let CommonCandidates = 20;
         %put Running the find_linked_sets macro using &CommonCandidates common candidates;
 
         %find_linked_sets(dataasat, &CommonCandidates, AllLinkSets1);
