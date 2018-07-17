@@ -126,7 +126,7 @@ quit;
             set allisawgs CompsWithISAWG (in = b);
 
             as_at_date = &asatdate;
-            format as_at_date datetime19.0;
+            format as_at_date datetime22.3;
 
 
             if b then
