@@ -125,7 +125,7 @@ quit;
         data allisawgs2;
             set allisawgs CompsWithISAWG (in = b);
 
-            as_at_date = &asatdate;
+            as_at_date = "&asatdate"dt;
             format as_at_date datetime22.3;
 
 
@@ -152,7 +152,7 @@ proc sql noprint;
     select SessionAssessmentComponentID, UciNumber, CentreNumber, CandidateNumber,
         UnscaledMarks, ETLLoadTimeLastUpdated
     from &marksds
-    where ETLLoadTimeLastUpdated <= &asatdate
+    where ETLLoadTimeLastUpdated <= "&asatdate"dt
     group by SessionAssessmentComponentID, UciNumber
     having ETLLoadTimeLastUpdated = max(ETLLoadTimeLastUpdated)
         /* The most recent record if there are more than one */;
