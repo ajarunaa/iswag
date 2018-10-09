@@ -34,7 +34,7 @@ Works by finding all directly linked components, then adding all (remaining) com
 variables:
 @minlinkn   The number of candidates in common in order to call two components "linked"
           (&CommonCandidates)
-@compsdata  Something similar to CandidateComponment results containing 
+@compsdata  Something similar to CandidateComponentResults containing 
           SessionAssessmentComponentIDs and UCINumbers
 @sacnum     Integer saying which largest SAC we'll start with 
           e.g. 1 means taking the largest SACID in the data
