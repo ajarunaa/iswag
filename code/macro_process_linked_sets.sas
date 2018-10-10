@@ -1,7 +1,7 @@
 
 /* 
 Tom Benton
-April 2018
+April 2018 
 */
 %macro process_linked_sets;
     %do linkrow = 1 %to &nsets;
@@ -29,64 +29,18 @@ April 2018
             keep SessionAssessmentComponentID alpha beta;
         run;
 
-        %calculate_isawg(marks3, pupisawgs, saccoefs, CompsWithIsawg);
+        %calculate_isawg(marks3, pupisawgs, saccoefs, CompsWithISAWG);
 
-        data allisawgs_&SessionID;
+        /* Create the ISAWG dataset for the current link set. 
+        These will be set together to create the overall ISAWG table */
+        data allisawgs_&SessionID._&currlink.;
             set allisawgs CompsWithISAWG (in = b);
 
             if b then
                 linkset = &currlink;
         run;
 
-        /* 
-        Write compswithisawg dataset to ISP warehouse research.ISAWG 
-        */
-
-        /* 
-        First delete exisiting records 
-        */
-        proc sql;
-            delete from db_rs.ISAWG
-                where sessionID = &SessionID 
-                    and SessionPartitionKey = &spk
-                    and linkset = &currlink;
-        quit;
-
-        proc sql;
-            insert into db_rs.ISAWG (
-                SessionPartitionKey,
-                SessionID,
-                UCINumber, 
-                CentreNumber,               
-                CandidateNumber,
-                SessionAssessmentComponentID,
-                LinkSet,
-                UsedMarks,
-                alpha,
-                beta,
-                isawg,
-                ncomps,
-                eisawg,
-                isawg_run_time)
-            select 
-                SessionPartitionKey,
-                SessionID,
-                UCINumber, 
-                CentreNumber,
-                CandidateNumber,
-                SessionAssessmentComponentID,
-                LinkSet,               
-                UsedMarks,
-                alpha,
-                beta,
-                isawg,
-                ncomps,
-                eisawg,
-                isawg_run_time
-            from work.allisawgs_&SessionID
-            ;
-        quit;
-
+      
         proc datasets nolist;   
             delete kellyres startpars compswithisawg pupisawgs links: marks3;
         quit;

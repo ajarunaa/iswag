@@ -13,33 +13,6 @@ Macro to calculate the ISAWG for multiple sessions
         Just get SessionAssessmentComponentID, UCINumber and UnscaledMarks for relevant components 
         */
 
-        /* 
-        Get SessionAssessmentComponentIDs for the session of interest
-        */
-        proc sql NOPRINT;
-            CREATE TABLE work.sacs AS
-                SELECT SessionAssessmentComponentID,
-                    AssessmentComponentID
-                FROM db_s.SessionAssessmentComponents 
-                    WHERE SessionPartitionKey = &spk
-                        AND sessionid = &sessionID
-                    ORDER BY SessionAssessmentComponentID;
-        quit;
-
-        /* 
-        Put SessionAssessmentComponentIDs into a macro variable 
-        */
-        %let SACList = .;
-
-        proc sql NOPRINT;
-            SELECT DISTINCT SessionAssessmentComponentID 
-                INTO :SACList separated by " "
-                    FROM work.sacs
-            ;
-        quit;
-
-        %put Running SessionAssessmentComponentIDs (&SACList);
-
         PROC SQL;
             CREATE TABLE WORK.marks AS 
                 SELECT DISTINCT t1.SessionAssessmentComponentID, 
@@ -94,7 +67,7 @@ Macro to calculate the ISAWG for multiple sessions
         run;
 
         /*
-        Count number of linked sets we need to work through
+        Count number of linked sets we need to work through 
         */
         proc sql noprint;
             select count(linkset) into :nsets trimmed from keeplinks;
@@ -124,9 +97,6 @@ Macro to calculate the ISAWG for multiple sessions
             drop mean1 std1;
         run;
 
-        proc freq noprint data = marks2;
-            table linkset;
-        run;
 
         /*
         Initialise the ISAWG data variables
@@ -161,7 +131,62 @@ Macro to calculate the ISAWG for multiple sessions
 
         %process_linked_sets;
 
+        /* 
+        Write data to ISP warehouse research.ISAWG 
+        */
+/*
+       First set together all the linked sets datasets
+        */
+       data allisawgs_&SessionID.;
+       set allisawgs_&SessionID._:;
+       run;
+
+        /* 
+        Delete exisiting records 
+        */
+        proc sql;
+            delete from db_rs.ISAWG
+                where sessionID = &SessionID 
+                    and SessionPartitionKey = &spk;
+        quit;
+
+        proc sql;
+            insert into db_rs.ISAWG (
+                SessionPartitionKey,
+                SessionID,
+                UCINumber, 
+                CentreNumber,               
+                CandidateNumber,
+                SessionAssessmentComponentID,
+                LinkSet,
+                UsedMarks,
+                alpha,
+                beta,
+                isawg,
+                ncomps,
+                eisawg,
+                isawg_run_time)
+            select 
+                SessionPartitionKey,
+                SessionID,
+                UCINumber, 
+                CentreNumber,
+                CandidateNumber,
+                SessionAssessmentComponentID,
+                LinkSet,               
+                UsedMarks,
+                alpha,
+                beta,
+                isawg,
+                ncomps,
+                eisawg,
+                isawg_run_time
+            from work.allisawgs_&SessionID.
+            ;
+        quit;
+
+
         proc datasets nolist;
-            delete sacs marks marks2 alllinksets1 linksacfreqs keeplinks keepsacs allisawgs;
+            delete sacs marks marks2 alllinksets1 linksacfreqs keeplinks keepsacs allisawgs:;
     %end;
 %mend process_sessions;
