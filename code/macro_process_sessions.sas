@@ -164,7 +164,7 @@ Macro to calculate the ISAWG for multiple sessions
 					execute
 					(
 
-						delete from db_rs.ISAWG
+						delete from Research.ISAWG
 							where sessionID = &SessionID 
 								and SessionPartitionKey = &spk;
 
