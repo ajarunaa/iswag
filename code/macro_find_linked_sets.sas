@@ -41,6 +41,9 @@ variables:
 @outlist1   Where to save the list of SACIDs that are all linked together
 @outset2    Where to save the remnant of compsdata consisting only of unlinked components
 */
+
+
+
 %macro find_extended_links(minlinkn, compsdata, sacnum, outlist1, outset2);
 
     proc freq noprint data = &compsdata noprint;
@@ -150,6 +153,7 @@ variables:
         delete set1 set2 tempsacfreq newset1 newset2 existing links1 newlinks newsets
     quit;
 
+
 %mend find_extended_links;
 
 /*
@@ -174,6 +178,7 @@ either directly or indirectly linked
     run;
 
     %get_obs(&outdata);
+	
 
     /*
     If at least one component has been removed
@@ -199,14 +204,19 @@ either directly or indirectly linked
                 where SessionAssessmentComponentID not in (&removesacs);
             run;
 
-            %find_extended_links(&minlinkn, tempcomps, 1, LinkedList, RemainingCompData);
+			%get_obs(tempcomps);
+	
+		    %if (&nobs > 0) %then
+		        %do;
+	            %find_extended_links(&minlinkn, tempcomps, 1, LinkedList, RemainingCompData);
 
-            data &outdata;
-                set &outdata (in = a) LinkedList (in = b);
+	            data &outdata;
+	                set &outdata (in = a) LinkedList (in = b);
 
-                if b then
-                    Linkset = &setnum;
-            run;
+	                if b then
+	                    Linkset = &setnum;
+	            run;
+				%end;
 
         %end;
 
