@@ -29,7 +29,7 @@ def challenge_user():
 def get_path(env):
     return {
         'dev': '//sdsasap002/SASDATA_DEV/',
-        'uat': '//susasap002/sasdata_uat/',
+        'uat': '//srsasap701/sasdata/',
         'prd': '//spsasap002/SASDATA_prd/'
         }[env]
 
