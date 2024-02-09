@@ -22,7 +22,7 @@ import subprocess
 import glob
 
 def challenge_user():
-    print "You must have permission from SAS Management to install this service on PRD."
+    print("You must have permission from SAS Management to install this service on PRD.")
     resp = raw_input("Do you have permission? (y/n) ")
     return resp
 
@@ -34,7 +34,7 @@ def get_path(env):
         }[env]
 
 def install(env, resp):
-    print "Installing to " + env + "..."
+    print("Installing to " + env + "...")
 
     # Set up the target path
     path = get_path(env)
