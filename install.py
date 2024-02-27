@@ -30,7 +30,7 @@ def get_path(env):
     return {
         'dev': '//sdsasap002/SASDATA_DEV/',
         'uat': '//srsasap701/sasdata/',
-        'prd': '//spsasap002/SASDATA_prd/'
+        'prd': '//spsasap003/SASDATA_prd/'
         }[env]
 
 def install(env, resp):
