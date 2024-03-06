@@ -72,6 +72,7 @@ quit;
 proc sql noprint;
     select SessionID into :SessionID1 - :SessionID&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
     select SessionPartitionKey into :Spk1 - :Spk&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
+    select coversheet into :coversheet1 - :coversheet&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
 quit;
 
 

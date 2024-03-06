@@ -3,9 +3,20 @@ Macro to calculate the ISAWG for multiple sessions
 */
 %macro process_sessions;
 	%do n_sessions = 1 %to &n_sessions;
+
 		%let SessionID = &&SessionID&n_sessions;
 		%let Spk = &&spk&n_sessions;
-		%put Running for session &n_sessions SessionID &SessionID and SessionPartitionKey &spk;
+		%let coversheet = &&coversheet&n_sessions;
+
+
+		/* for testing:
+		%let n_sessions=1;
+		%let SessionID = 23244;*Nov 2023;
+		%let Spk = 2302;
+		%let coversheet = 0;
+		*/
+
+		%put Running for session &n_sessions SessionID &SessionID and SessionPartitionKey &spk - coversheet=&coversheet;
 
 		/*
 		1) Get component data 
@@ -13,7 +24,7 @@ Macro to calculate the ISAWG for multiple sessions
 		Just get SessionAssessmentComponentID, UCINumber and UnscaledMarks for relevant components 
 		*/
 		PROC SQL;
-			CREATE TABLE WORK.marks AS 
+			CREATE TABLE WORK.marks0 AS 
 				SELECT DISTINCT t1.SessionAssessmentComponentID, 
 					t1.UciNumber, 
 					t1.CandidateNumber, 
@@ -27,6 +38,43 @@ Macro to calculate the ISAWG for multiple sessions
 						AND t2.SessionID = &SessionID)
 					ORDER BY t1.SessionAssessmentComponentID;
 		QUIT;
+
+		*when coversheet are implemented we replace SessionAssessmentComponentID by the SessionAssessmentComponentID for the lead component;
+		%if &coversheet=1 %then %do;
+
+			proc sql;
+			create table CI_coversheets as
+			select *
+			from db_rs.CI_coversheets
+			where SessionPartitionKey = &spk and SessionID = &SessionID;
+			quit;
+
+			proc sql;
+			create table WORK.marks as
+				select a.*, b.top_lead_sacid
+				from marks0 as a
+				left join CI_coversheets as b
+				on a.SessionAssessmentComponentID = b.SessionAssessmentComponentID
+			;quit;
+
+			data marks (drop=top_lead_sacid); set marks;
+			if top_lead_sacid ne . then SessionAssessmentComponentID=top_lead_sacid;
+			run;
+
+			%let table_name = ISAWG_coversheet;
+	
+
+		%end;
+
+		%if &coversheet=0 %then %do;
+
+			data marks; set marks0;run;
+			%let table_name = ISAWG;
+
+
+		%end;
+
+		proc delete data=marks0;run;
 
 		/*
 		2) Find the linkedsets (linked by &CommonCandidates common candidates)
@@ -164,7 +212,7 @@ Macro to calculate the ISAWG for multiple sessions
 					execute
 					(
 
-						delete from Research.ISAWG
+						delete from Research.&table_name
 							where sessionID = &SessionID 
 								and SessionPartitionKey = &spk;
 
@@ -173,7 +221,7 @@ Macro to calculate the ISAWG for multiple sessions
 				quit;
 
 				proc sql;
-					insert into db_rs.ISAWG (
+					insert into db_rs.&table_name (
 						SessionPartitionKey,
 						SessionID,
 						UCINumber, 

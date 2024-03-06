@@ -22,7 +22,7 @@ import subprocess
 import glob
 
 def challenge_user():
-    print "You must have permission from SAS Management to install this service on PRD."
+    print("You must have permission from SAS Management to install this service on PRD.")
     resp = raw_input("Do you have permission? (y/n) ")
     return resp
 
@@ -34,7 +34,7 @@ def get_path(env):
         }[env]
 
 def install(env, resp):
-    print "Installing to " + env + "..."
+    print("Installing to " + env + "...")
 
     # Set up the target path
     path = get_path(env)
@@ -52,7 +52,7 @@ def install(env, resp):
             shutil.copy(file, target_dir)
 
     # Create file containing promoter details
-    version = subprocess.check_output(["git", "describe", "--always"]).strip()
+    version = subprocess.check_output(["git", "describe", "--always"], universal_newlines = True).strip()
     promotion = """Installation summary
 ===========================
 version:                 %s
@@ -73,14 +73,14 @@ SAS Management ok?       %s
 if __name__ == "__main__":
 
     # Open standard output in unbuffered mode
-    sys.stdout = os.fdopen(sys.stdout.fileno(), 'w', 0)
+    #sys.stdout = os.fdopen(sys.stdout.fileno(), 'w', 0)
 
     # Verify the arguments
     args = sys.argv
 
     if len(args) != 2 or args[1] not in ['dev', 'uat', 'prd']:
-        print "You must specify the server environment that you wish to install the service."
-        print "The choices are 'dev', 'uat', or 'prd'.\n"
+        print("You must specify the server environment that you wish to install the service.")
+        print("The choices are 'dev', 'uat', or 'prd'.\n")
 
     # If prd, challenge the user
     env = args[1]
@@ -94,4 +94,4 @@ if __name__ == "__main__":
 
     install(env, response)
     
-    print "complete."
+    print("complete.")

@@ -46,6 +46,12 @@ variables:
 
 %macro find_extended_links(minlinkn, compsdata, sacnum, outlist1, outset2);
 
+	/* for testing:
+	%let compsdata=tempcomps;
+	%let sacnum=1;
+	%let outlist1=LinkedList;
+	%let outset2=RemainingCompData;
+	*/
     proc freq noprint data = &compsdata noprint;
         table SessionAssessmentComponentID/out = tempsacfreq (drop = Percent);
     run;
@@ -163,6 +169,12 @@ either directly or indirectly linked
 */
 %macro find_linked_sets(allcompdata, minlinkn, outdata);
     %let setnum = 1;
+
+	/* for testing:
+	%let allcompdata=marks;
+	%let minlinkn=&CommonCandidates;
+	%let outdata=AllLinkSets1;
+	*/
 
     /*
     First remove all components with less than minlinkn observations;
