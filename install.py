@@ -36,21 +36,29 @@ def get_path(env):
 def install(env, resp):
     print("Installing to " + env + "...")
 
-    # Set up the target path
+    # Set up the target path (macro and master code are saved in 2 different locations)
     path = get_path(env)
     target_dir = os.path.join(path, "CA_ScheduledJobs", "ARD_InstantSummaryofAchievement", "code")
+    target_dir_master = os.path.join(path, "CA_ScheduledJobs", "ARD_InstantSummaryofAchievement")
 
     # Remove the old directory for a clean install
     if os.path.exists(target_dir):
         shutil.rmtree(target_dir)
-    
+		
+    # Remove the old master script at the root for a clean install		
+    if os.path.exists(os.path.join(target_dir_master,"ISAWG_master_program.sas")):
+        os.remove(os.path.join(target_dir_master,"ISAWG_master_program.sas"))
+		
     # Copy the files
     os.makedirs(target_dir)
     files = glob.iglob(os.path.join("code", "macro_*.sas"))
     for file in files:
         if os.path.isfile(file):
             shutil.copy(file, target_dir)
-
+			
+    if os.path.isfile(os.path.join("code", "ISAWG_master_program.sas")):
+        shutil.copy(os.path.join("code", "ISAWG_master_program.sas"), target_dir_master)
+			
     # Create file containing promoter details
     version = subprocess.check_output(["git", "describe", "--always"], universal_newlines = True).strip()
     promotion = """Installation summary
@@ -67,7 +75,8 @@ SAS Management ok?       %s
            resp.upper())
     file = open(os.path.join(target_dir, "install.log"), 'w')
     file.write(promotion)
-    file.close()
+    file.close()		
+
 
 
 if __name__ == "__main__":
