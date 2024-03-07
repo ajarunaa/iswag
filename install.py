@@ -23,7 +23,7 @@ import glob
 
 def challenge_user():
     print("You must have permission from SAS Management to install this service on PRD.")
-    resp = raw_input("Do you have permission? (y/n) ")
+    resp = input("Do you have permission? (y/n) ")
     return resp
 
 def get_path(env):
