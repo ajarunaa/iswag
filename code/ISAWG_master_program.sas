@@ -35,8 +35,8 @@ libname db_rs meta library = "ISPWarehouse_Research";
 
 /* set up path to find the data and macros*/
 %let datapath = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\;
-LIBNAME refdata "&datapath.\Data\";
 
+%let service_path = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\data;
 %let filepath = E:\SASDATA\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\Code;
 FILENAME funs "&filepath.";
 
@@ -46,11 +46,17 @@ FILENAME funs "&filepath.";
 %include funs (macro_calculate_starting_parameters);
 %include funs (macro_calculate_isawg);
 
+/* Read text file with Included Sessions */
+proc import file="&service_path.\IncludedSessions.txt"
+    out=IncludedSessions
+    dbms=tab
+    replace;
+run;
 
 
 /* Get the number of sessions to process */
 proc sql noprint;
-    select count(*) into :n_sessions trimmed from refdata.included_sessions
+    select count(*) into :n_sessions trimmed from IncludedSessions
     where today() between StartDate and EndDate;
 quit;
 
@@ -70,9 +76,9 @@ quit;
 %let n_sessions = &n_sessions;
 
 proc sql noprint;
-    select SessionID into :SessionID1 - :SessionID&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
-    select SessionPartitionKey into :Spk1 - :Spk&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
-    select coversheet into :coversheet1 - :coversheet&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
+    select SessionID into :SessionID1 - :SessionID&n_sessions from IncludedSessions where today() between StartDate and EndDate;
+    select SessionPartitionKey into :Spk1 - :Spk&n_sessions from IncludedSessions where today() between StartDate and EndDate;
+    select coversheet into :coversheet1 - :coversheet&n_sessions from IncludedSessions where today() between StartDate and EndDate;
 quit;
 
 
