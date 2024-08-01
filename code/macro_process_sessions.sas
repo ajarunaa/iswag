@@ -82,7 +82,7 @@ Macro to calculate the ISAWG for multiple sessions
 		%let CommonCandidates = .;
 
 		proc sql noprint;
-			select CommonCandidates into :CommonCandidates trimmed from refdata.included_sessions
+			select CommonCandidates into :CommonCandidates trimmed from refdata.IncludedSessions
 				where SessionID = &SessionID;
 		quit;
 
