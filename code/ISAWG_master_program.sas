@@ -53,6 +53,10 @@ proc import file="&datapath.\data\IncludedSessions.txt"
     replace;
 run;
 
+data refdata.IncludedSessions;
+set refdata.IncludedSessions;
+where today() >= StartDate and today() <= EndDate;
+run;
 
 /* Get the number of sessions to process */
 proc sql noprint;
