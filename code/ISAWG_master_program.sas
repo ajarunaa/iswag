@@ -48,19 +48,19 @@ FILENAME funs "&filepath.";
 
 /* Read text file with Included Sessions */
 proc import file="&datapath.\data\IncludedSessions.txt"
-    out=refdata.IncludedSessions
+    out=refdata.included_sessions
     dbms=tab
     replace;
 run;
 
-data refdata.IncludedSessions;
-set refdata.IncludedSessions;
+data refdata.included_sessions;
+set refdata.included_sessions;
 where today() >= StartDate and today() <= EndDate;
 run;
 
 /* Get the number of sessions to process */
 proc sql noprint;
-    select count(*) into :n_sessions trimmed from refdata.IncludedSessions
+    select count(*) into :n_sessions trimmed from refdata.included_sessions
     where today() between StartDate and EndDate;
 quit;
 
@@ -80,9 +80,9 @@ quit;
 %let n_sessions = &n_sessions;
 
 proc sql noprint;
-    select SessionID into :SessionID1 - :SessionID&n_sessions from refdata.IncludedSessions where today() between StartDate and EndDate;
-    select SessionPartitionKey into :Spk1 - :Spk&n_sessions from refdata.IncludedSessions where today() between StartDate and EndDate;
-    select coversheet into :coversheet1 - :coversheet&n_sessions from refdata.IncludedSessions where today() between StartDate and EndDate;
+    select SessionID into :SessionID1 - :SessionID&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
+    select SessionPartitionKey into :Spk1 - :Spk&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
+    select coversheet into :coversheet1 - :coversheet&n_sessions from refdata.included_sessions where today() between StartDate and EndDate;
 quit;
 
 
