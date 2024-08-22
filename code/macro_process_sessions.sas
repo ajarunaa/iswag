@@ -236,9 +236,9 @@ Macro to calculate the ISAWG for multiple sessions
 					;
 				quit;
 
-/*				proc datasets nolist;*/
-/*					delete sacs marks marks2 alllinksets1 linksacfreqs keeplinks keepsacs allisawgs:;*/
-/*				run;*/
+				proc datasets nolist;
+					delete sacs marks marks2 alllinksets1 linksacfreqs keeplinks keepsacs allisawgs:;
+				run;
 
 				quit;
 
@@ -247,9 +247,9 @@ Macro to calculate the ISAWG for multiple sessions
 			%do;
 				%put There are &nsets linksets, no ISAWGs will be generated for session &SessionID;
 
-/*				proc datasets nolist;*/
-/*				delete sacs marks marks2 alllinksets1 linksacfreqs keeplinks;*/
-/*				run;*/
+				proc datasets nolist;
+				delete sacs marks marks2 alllinksets1 linksacfreqs keeplinks;
+				run;
 
 				quit;
 
