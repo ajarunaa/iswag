@@ -20,7 +20,7 @@ Reports\2015\TCB_5.10_GradeFreeSummariesOfAchievementv2.pdf)
 
 # Input
 
-- Run the Setup script in a sas-scheduling project. [sas-scheduling](https://git.cambridgeassessment.org.uk/ard/sas-scheduling)
+- Run the Setup script in the sas-scheduling project. [sas-scheduling](https://git.cambridgeassessment.org.uk/ard/sas-scheduling)
 - The ISAWG is an overnight scheduled job.
 - The ISAWG is based on the available marks for a particular candidate
   and as such updates every time new marks are received.
