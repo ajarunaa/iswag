@@ -74,7 +74,12 @@ April 2018
         ;
     quit;
 
-   
+    /*
+    Report convergence criteria to the log
+    */
+    %put NOTE: Convergence criteria:;
+    %put &=iterations;
+    %put &=convergencecriterion;
 
     proc sql noprint;
         select stop into :stop from converge;
