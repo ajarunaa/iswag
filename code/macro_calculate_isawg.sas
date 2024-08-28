@@ -63,24 +63,6 @@ April 2018
             stop = 1;
     run;
 
-    /* 
-    Get the convergence criteria from refdata
-    */
-    proc sql noprint;
-        select iterations, ConvergenceCriterion into :iterations, :convergencecriterion
-        from refdata.included_sessions
-        where SessionID = &SessionID
-            and coversheet = &coversheet
-        ;
-    quit;
-
-    /*
-    Report convergence criteria to the log
-    */
-    %put NOTE: Convergence criteria:;
-    %put &=iterations;
-    %put &=convergencecriterion;
-
     proc sql noprint;
         select stop into :stop from converge;
     quit;

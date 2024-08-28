@@ -17,6 +17,23 @@ Macro to calculate the ISAWG for multiple sessions
 		*/
 
 		%put Running for session &n_sessions SessionID &SessionID and SessionPartitionKey &spk - coversheet=&coversheet;
+		/* 
+		Get the convergence criteria from refdata
+		*/
+		proc sql noprint;
+		select iterations, ConvergenceCriterion into :iterations, :convergencecriterion
+		from refdata.included_sessions
+		where SessionID = &SessionID
+			and coversheet = &coversheet
+		;
+		quit;
+
+		/*
+		Report convergence criteria to the log
+		*/
+		%put NOTE: Convergence criteria:;
+		%put &=iterations;
+		%put &=convergencecriterion;
 
 		/*
 		1) Get component data 
