@@ -68,7 +68,10 @@ April 2018
     */
     proc sql noprint;
         select iterations, ConvergenceCriterion into :iterations, :convergencecriterion
-        from refdata.included_sessions where SessionID = &SessionID;
+        from refdata.included_sessions
+        where SessionID = &SessionID
+            and coversheet = &coversheet
+        ;
     quit;
 
    
