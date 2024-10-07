@@ -46,7 +46,17 @@ FILENAME funs "&filepath.";
 %include funs (macro_calculate_starting_parameters);
 %include funs (macro_calculate_isawg);
 
+/* Read text file with Included Sessions */
+proc import file="&datapath.\data\IncludedSessions.txt"
+    out=refdata.included_sessions
+    dbms=tab
+    replace;
+run;
 
+data refdata.included_sessions;
+set refdata.included_sessions;
+where today() >= StartDate and today() <= EndDate;
+run;
 
 /* Get the number of sessions to process */
 proc sql noprint;
