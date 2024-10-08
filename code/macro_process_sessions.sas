@@ -214,29 +214,10 @@ Macro to calculate the ISAWG for multiple sessions
 				/* 
 				  Delete exisiting records 
 				*/
-				/* SAS 9.4M7 workaround for ODBC conditional deletions */
-				/* Read in password */
-				libname pw 'e:\sasdata\CA_Passwords';
-
-				data _null_;
-				 set pw.passwords;
-				  where Database='ISPWarehouse';
-				  call symputx('Password',Password);
-				run;
-
 				proc sql;
-					connect to odbc
-						(dsn="ISPWarehouse_SASAnalystAdmin" user="SASAnalystAdmin" PASSWORD=&Password);
-					;
-					execute
-					(
-
-						delete from Research.&table_name
-							where sessionID = &SessionID 
-								and SessionPartitionKey = &spk;
-
-					) by odbc;
-					disconnect from odbc;
+					delete from db_rs.&table_name
+					where sessionID = &SessionID 
+					and SessionPartitionKey = &spk;
 				quit;
 
 				proc sql;
