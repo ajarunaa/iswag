@@ -11,9 +11,9 @@ Macro to calculate the ISAWG for multiple sessions
 
 		/* for testing:
 		%let n_sessions=1;
-		%let SessionID = 23244;*Nov 2023;
-		%let Spk = 2302;
-		%let coversheet = 0;
+		%let SessionID = 19822;*June 2025;
+		%let Spk = 2502;
+		%let coversheet = 1;
 		*/
 
 		%put Running for session &n_sessions SessionID &SessionID and SessionPartitionKey &spk - coversheet=&coversheet;

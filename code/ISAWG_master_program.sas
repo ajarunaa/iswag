@@ -26,12 +26,15 @@ The new approach to the ISAWG calculation is as follows:
 */
 
 /* Define libnames */
-libname db_ca meta library = "ISPWarehouse_CandidateAssessment";
-libname db_s  meta library = "ISPWarehouse_Session";
-libname db_qp meta library = "ISPWarehouse_QuestionPapers";
-libname db_sd meta library = "ISPWarehouse_StaticData";
+/*libname db_ca meta library = "ISPWarehouse_CandidateAssessment";*/
+/*libname db_s  meta library = "ISPWarehouse_Session";*/
+/*libname db_qp meta library = "ISPWarehouse_QuestionPapers";*/
+/*libname db_sd meta library = "ISPWarehouse_StaticData";*/
 libname db_rs meta library = "ISPWarehouse_Research";
-
+libname db_ca meta library = "UAT_ISPWarehouse_CandidateAssessment";
+libname db_s  meta library = "UAT_ISPWarehouse_Session";
+libname db_qp meta library = "UAT_ISPWarehouse_QuestionPapers";
+libname db_sd meta library = "UAT_ISPWarehouse_StaticData";
 
 /* set up path to find the data and macros*/
 %let datapath = E:\SASData\CA_ScheduledJobs\ARD_InstantSummaryOfAchievement\;
