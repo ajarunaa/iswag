@@ -55,6 +55,51 @@ Macro to calculate the ISAWG for multiple sessions
 						AND t2.SessionID = &SessionID)
 					ORDER BY t1.SessionAssessmentComponentID;
 		QUIT;
+		*1921 rows and 5 columns;
+
+
+		*amending the marks to force having enough eisawg for 
+		1589881 (tested both with and without);
+		*START ADDITION FOR SIMULATION;
+
+		*get entries detail for 1589881;		
+		data bid1; set marks0;
+		where SessionAssessmentComponentID in (1589881);
+		keep CentreNumber CandidateNumber UciNumber;
+		run;
+		*118 obs 3 cols;
+		*get component/marks detail for the entries that
+		will be replaced;
+		proc sql outobs=118;
+		create table bid2 as 
+		select SessionAssessmentComponentID, UnscaledMarks
+		from marks0
+		where CentreNumber in (
+		'10113',
+		'10172',
+		'AE060',
+		'AE123');
+		quit;
+		*118 obs 2 cols;
+		*concatenate them together;
+		data bid3;
+		set bid1;
+		set bid2;
+		run;
+		*118 5 cols;
+		*remove the old entries from marks0;
+		data marks0; set marks0;
+		if CentreNumber in (
+		'10113',
+		'10172',
+		'AE060',
+		'AE123') then delete;
+		run;
+		*1802 observations and 5 variables;
+		*add the new fake entries;
+		data marks0; set marks0 bid3;run;
+		*1920 observations and 5 variables.;
+		*END ADDITION FOR SIMULATION;
 
 		*when coversheet are implemented we replace SessionAssessmentComponentID by the SessionAssessmentComponentID for the lead component;
 		%if &coversheet=1 %then %do;
