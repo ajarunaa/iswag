@@ -206,8 +206,10 @@ run;
 proc sort data=count_n_compo_nodup nodupkey;
 by candidatenumber centrenumber ;run;
 proc freq data=count_n_compo_nodup;table count ;run;
-proc freq data=count_n_compo_nodup;where count>1;table  sacid2;run;
+proc freq data=count_n_compo;where count>1 and diff_compo=1;table  count*sacid2;run;
 
+data bidon; set count_n_compo_nodup;
+where count=1;run;
 
 *looking at what other components the DHS candidate have (compo 1589882); 
 data bid_marks3; set marks2;
@@ -232,6 +234,33 @@ proc sort data=count_n_compo_nodup nodupkey;
 by candidatenumber centrenumber ;run;
 proc freq data=count_n_compo_nodup;table count;run;
 proc freq data=count_n_compo_nodup;where count>1;table  sacid2;run;
+
+
+*after simulation:;
+data bid_marks3; set marks2;
+where linkset=3 and SessionAssessmentComponentID in (1589882);
+run;
+
+proc sql;
+create table count_n_compo as
+select a.candidatenumber, a.centrenumber, a.SessionAssessmentComponentID as sacid1, b.SessionAssessmentComponentID  as sacid2, 
+a.UnscaledMarks as mark1, b.UnscaledMarks as mark2, count(b.SessionAssessmentComponentID) as count,
+case when a.SessionAssessmentComponentID ne b.SessionAssessmentComponentID then 1 else 0 end as diff_compo
+from bid_marks3 as a
+left join (select * from marks2 where linkset=3) as b
+on a.candidatenumber = b.candidatenumber
+and a.centrenumber = b.centrenumber
+group by a.candidatenumber, a.centrenumber
+;quit;
+proc sort data=count_n_compo out=count_n_compo_nodup;
+by candidatenumber centrenumber descending diff_compo;
+run;
+proc sort data=count_n_compo_nodup nodupkey;
+by candidatenumber centrenumber ;run;
+proc freq data=count_n_compo_nodup;table count;run;
+proc freq data=count_n_compo;where count>1 and diff_compo=1;table  count*sacid2;run;
+
+
 
 data bid_allisawgs_4; set allisawgs_19822_4;
 where eisawg ne .;
