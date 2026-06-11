@@ -61,7 +61,7 @@ Macro to calculate the ISAWG for multiple sessions
 
 			proc sql;
 			create table CI_coversheets as
-			select *
+			select distinct top_lead_sacid, sessionassessmentcomponentid
 			from db_rs.CI_coversheets
 			where SessionPartitionKey = &spk and SessionID = &SessionID;
 			quit;
@@ -76,6 +76,9 @@ Macro to calculate the ISAWG for multiple sessions
 
 			data marks (drop=top_lead_sacid); set marks;
 			if top_lead_sacid ne . then SessionAssessmentComponentID=top_lead_sacid;
+			run;
+
+			proc delete data=CI_coversheets;
 			run;
 
 			%let table_name = ISAWG_coversheet;
