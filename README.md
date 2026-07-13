@@ -66,3 +66,5 @@ Creates a table `ISAWG` in `ISPWarehouse_Research` with the following columns:
 - The main folder contains CHANGELOG and README files, as well as a Python script which can be used to deploy the service to either of the DEV, UAT or PRD servers.
 
 ### Temporary change to test GitLab to GitHub migration.
+Adding a test image to verify that attachments are migrated and rendered correctly after the migration to GitHub.
+![SAS Master Flow](SAS_Master_flow.png)
